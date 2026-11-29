@@ -1,0 +1,3119 @@
+--[[
+    BeoHub v9.1 Nexus
+    Heavyweight Fishing only
+]]
+
+local plrs = game:GetService("Players")
+local rep = game:GetService("ReplicatedStorage")
+local run = game:GetService("RunService")
+local vim = game:GetService("VirtualInputManager")
+local sg = game:GetService("StarterGui")
+local hs = game:GetService("HttpService")
+local uis = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local me = plrs.LocalPlayer
+local cam = workspace.CurrentCamera
+local evs = rep:FindFirstChild("Events") or rep
+
+local _notifyGui, _notifyList
+local function ensureNotifyGui()
+    if _notifyGui and _notifyGui.Parent then return end
+    _notifyGui = Instance.new("ScreenGui")
+    _notifyGui.Name = "BeoHubNotify"
+    _notifyGui.ResetOnSpawn = false
+    _notifyGui.IgnoreGuiInset = true
+    _notifyGui.DisplayOrder = 200
+    _notifyGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    pcall(function()
+        if gethui then _notifyGui.Parent = gethui() end
+    end)
+    if not _notifyGui.Parent then
+        pcall(function() _notifyGui.Parent = game:GetService("CoreGui") end)
+    end
+    if not _notifyGui.Parent then
+        _notifyGui.Parent = me:WaitForChild("PlayerGui")
+    end
+    _notifyList = Instance.new("Frame")
+    _notifyList.Name = "List"
+    _notifyList.AnchorPoint = Vector2.new(1, 0)
+    _notifyList.Position = UDim2.new(1, -16, 0, 70)
+    _notifyList.Size = UDim2.fromOffset(280, 0)
+    _notifyList.AutomaticSize = Enum.AutomaticSize.Y
+    _notifyList.BackgroundTransparency = 1
+    _notifyList.Parent = _notifyGui
+    local lay = Instance.new("UIListLayout")
+    lay.Padding = UDim.new(0, 8)
+    lay.SortOrder = Enum.SortOrder.LayoutOrder
+    lay.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    lay.Parent = _notifyList
+end
+
+local function beoNotify(title, text, dur)
+    dur = tonumber(dur) or 3
+    title = tostring(title or "BeoHub")
+    text = tostring(text or "")
+    pcall(function()
+        ensureNotifyGui()
+        local card = Instance.new("Frame")
+        card.Size = UDim2.fromOffset(280, 0)
+        card.AutomaticSize = Enum.AutomaticSize.Y
+        card.BackgroundColor3 = Color3.fromRGB(22, 24, 38)
+        card.BackgroundTransparency = 0.05
+        card.BorderSizePixel = 0
+        card.ClipsDescendants = true
+        card.Parent = _notifyList
+        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(122, 162, 247)
+        stroke.Thickness = 1.4
+        stroke.Transparency = 0.25
+        stroke.Parent = card
+
+        local accent = Instance.new("Frame")
+        accent.Size = UDim2.new(0, 3, 1, 0)
+        accent.BackgroundColor3 = Color3.fromRGB(122, 162, 247)
+        accent.BorderSizePixel = 0
+        accent.Parent = card
+
+        local pad = Instance.new("UIPadding")
+        pad.PaddingTop = UDim.new(0, 10)
+        pad.PaddingBottom = UDim.new(0, 10)
+        pad.PaddingLeft = UDim.new(0, 14)
+        pad.PaddingRight = UDim.new(0, 12)
+        pad.Parent = card
+
+        local t = Instance.new("TextLabel")
+        t.BackgroundTransparency = 1
+        t.Size = UDim2.new(1, 0, 0, 18)
+        t.Font = Enum.Font.GothamBold
+        t.TextSize = 13
+        t.TextColor3 = Color3.fromRGB(236, 238, 250)
+        t.TextXAlignment = Enum.TextXAlignment.Left
+        t.Text = title
+        t.Parent = card
+
+        local b = Instance.new("TextLabel")
+        b.BackgroundTransparency = 1
+        b.Position = UDim2.fromOffset(0, 18)
+        b.Size = UDim2.new(1, 0, 0, 0)
+        b.AutomaticSize = Enum.AutomaticSize.Y
+        b.Font = Enum.Font.Gotham
+        b.TextSize = 12
+        b.TextColor3 = Color3.fromRGB(160, 168, 198)
+        b.TextXAlignment = Enum.TextXAlignment.Left
+        b.TextWrapped = true
+        b.Text = text
+        b.Parent = card
+
+        card.BackgroundTransparency = 1
+        stroke.Transparency = 1
+        TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            BackgroundTransparency = 0.05
+        }):Play()
+        TweenService:Create(stroke, TweenInfo.new(0.22), { Transparency = 0.25 }):Play()
+
+        task.delay(dur, function()
+            if not card.Parent then return end
+            local tw = TweenService:Create(card, TweenInfo.new(0.2), { BackgroundTransparency = 1 })
+            TweenService:Create(stroke, TweenInfo.new(0.2), { Transparency = 1 }):Play()
+            TweenService:Create(t, TweenInfo.new(0.2), { TextTransparency = 1 }):Play()
+            TweenService:Create(b, TweenInfo.new(0.2), { TextTransparency = 1 }):Play()
+            tw:Play()
+            tw.Completed:Wait()
+            card:Destroy()
+        end)
+    end)
+end
+
+
+if game.PlaceId ~= 98502499119821 then
+    beoNotify("WRONG GAME", "Heavyweight Fishing only!", 5)
+    return
+end
+
+task.delay(1.2, function()
+    beoNotify("BeoHub v9.1", "Nexus UI loaded", 4)
+end)
+
+local def = {
+    AutoSell = false, SellDelay = 6,
+    AutoBuyBait = false, BuyBaitName = "Basic Bait", BuyBaitAmount = 100, BuyBaitDelay = 5,
+    AutoEquipBasicBait = false, MinBasicBait = 100,
+    AutoCraftBait = false, CraftBaitName = "", CraftBaitAmount = 1,
+    AutoCraftRod = false, CraftRodName = "",
+    HoldBar = false, MiniGame = false, MiniGameDelay = 0.12,
+    AllSkill = false, SkZ = false, SkX = false, SkC = false, SkV = false,
+    Water = false, AutoCast = false, CastDelay = 0.55,
+    AntiAdmin = true, AdminIn = false, AntiAFK = true,
+    ESP_T = false, ESP_M = false, ESP_P = false,
+    SpdCtrl = true, SpdNorm = 46, SpdFish = 0, FakeBtn = false,
+    FullBright = false, NoFog = false, InstantInteract = false,
+    AutoTPPos = false, SavedPos = "",
+    AutoClaimDaily = false, AutoDailyReward = false,
+    AutoTicketQuest = false, TicketQuestMode = "Hard",
+    AutoZengQuest = false, AutoFilterZengQuest = false,
+    AutoEnzo = false, AutoLong = false, BossMode = "Normal", FishFilter = "Off", FishDbg = false,
+    UiAccent = "Cyan",
+}
+for k, v in pairs(def) do
+    if getgenv()[k] == nil then getgenv()[k] = v end
+end
+getgenv().ESPList = getgenv().ESPList or {}
+getgenv().ESPPlayerList = getgenv().ESPPlayerList or {}
+getgenv().BeoFishButton = nil
+
+local cf, cfPath = "BeoHubCfg", "BeoHubCfg/data.json"
+pcall(function()
+    if isfile and isfile(cfPath) then
+        local d = hs:JSONDecode(readfile(cfPath))
+        for k, v in pairs(d) do
+            if getgenv()[k] ~= nil then getgenv()[k] = v end
+        end
+    end
+end)
+
+local function saveCfg()
+    pcall(function()
+        if not isfolder then return end
+        if not isfolder(cf) then makefolder(cf) end
+        local d = {}
+        for k, v in pairs(getgenv()) do
+            if (type(v) == "boolean" or type(v) == "number" or type(v) == "string")
+                and k ~= "AntiAdmin" and k ~= "AdminIn" then
+                d[k] = v
+            end
+        end
+        writefile(cfPath, hs:JSONEncode(d))
+    end)
+end
+
+
+
+local admins = { "tom_iceren", "ctgthecreator", "HawWilson" }
+local function hasAdm()
+    for _, p in ipairs(plrs:GetPlayers()) do
+        for _, a in ipairs(admins) do
+            if p.Name:lower() == a:lower() then return true end
+        end
+    end
+    return false
+end
+
+local function killAll()
+    getgenv().AutoSell = false
+    getgenv().HoldBar = false
+    getgenv().MiniGame = false
+    getgenv().AllSkill = false
+    getgenv().Water = false
+    getgenv().AutoCast = false
+    getgenv().ESP_T = false
+    getgenv().ESP_M = false
+    getgenv().ESP_P = false
+    getgenv().AutoBuyBait = false
+    getgenv().AutoEquipBasicBait = false
+    getgenv().AutoCraftBait = false
+    getgenv().AutoCraftRod = false
+    getgenv().AutoEnzo = false
+    getgenv().AutoLong = false
+    getgenv().AutoTPPos = false
+    getgenv().AutoClaimDaily = false
+    getgenv().AutoDailyReward = false
+    getgenv().AutoTicketQuest = false
+    getgenv().AutoZengQuest = false
+    getgenv().AutoFilterZengQuest = false
+end
+
+task.spawn(function()
+    while task.wait(1) do
+        if getgenv().AntiAdmin then
+            if hasAdm() and not getgenv().AdminIn then
+                getgenv().AdminIn = true
+                killAll()
+                beoNotify("ADMIN", "Script disabled", 5)
+            elseif not hasAdm() then
+                getgenv().AdminIn = false
+            end
+        end
+    end
+end)
+
+--  NEXUS THEME
+local WHITE = Color3.new(1, 1, 1)
+local THEME = {
+    bg = Color3.fromRGB(18, 19, 31),
+    panel = Color3.fromRGB(28, 30, 48),
+    item = Color3.fromRGB(40, 43, 66),
+    text = Color3.fromRGB(236, 238, 250),
+    dim = Color3.fromRGB(150, 156, 188),
+    accent = Color3.fromRGB(122, 162, 247),
+    accent2 = Color3.fromRGB(187, 154, 247),
+}
+local PALETTES = {
+    Cyan = { Color3.fromRGB(0, 220, 255), Color3.fromRGB(80, 255, 200) },
+    Green = { Color3.fromRGB(60, 255, 140), Color3.fromRGB(80, 220, 180) },
+    Purple = { Color3.fromRGB(180, 120, 255), Color3.fromRGB(255, 100, 170) },
+    Orange = { Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 110, 100) },
+    Pink = { Color3.fromRGB(255, 120, 180), Color3.fromRGB(255, 158, 100) },
+    Red = { Color3.fromRGB(255, 90, 100), Color3.fromRGB(255, 130, 150) },
+    White = { Color3.fromRGB(230, 235, 245), Color3.fromRGB(180, 190, 210) },
+}
+
+local grads, spinGrads, conns = {}, {}, {}
+local function connect(sig, fn)
+    local c = sig:Connect(fn)
+    conns[#conns + 1] = c
+    return c
+end
+
+local TI = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local function tween(o, props, ti)
+    TweenService:Create(o, ti or TI, props):Play()
+end
+
+local function new(class, props, parent)
+    local i = Instance.new(class)
+    for k, v in pairs(props or {}) do i[k] = v end
+    if parent then i.Parent = parent end
+    return i
+end
+local function corner(inst, r)
+    return new("UICorner", { CornerRadius = r or UDim.new(0, 10) }, inst)
+end
+
+local function gradient(inst, rot, enabled, spin)
+    local g = new("UIGradient", {
+        Color = ColorSequence.new(THEME.accent, THEME.accent2),
+        Rotation = rot or 0,
+        Enabled = enabled ~= false,
+    }, inst)
+    grads[#grads + 1] = g
+    if spin then spinGrads[#spinGrads + 1] = g end
+    return g
+end
+
+local function isPress(i)
+    return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+end
+local function isMove(i)
+    return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch
+end
+
+local ord = 0
+local function nextOrder()
+    ord = ord + 1
+    return ord
+end
+
+local function parentGui(gui)
+gui.Enabled = true
+pcall(function() gui.DisplayOrder = 120 end)
+    local ok = pcall(function()
+        if gethui then gui.Parent = gethui() end
+    end)
+    if not gui.Parent then
+        pcall(function() gui.Parent = game:GetService("CoreGui") end)
+    end
+    if not gui.Parent then
+        gui.Parent = me:WaitForChild("PlayerGui")
+    end
+end
+
+pcall(function()
+    for _, g in ipairs({ game:GetService("CoreGui"), me:FindFirstChild("PlayerGui") }) do
+        if g then
+            local o = g:FindFirstChild("BeoHubUI")
+            if o then o:Destroy() end
+            local n = g:FindFirstChild("NexusUI")
+            if n then n:Destroy() end
+        end
+    end
+    if gethui then
+        local h = gethui()
+        if h then
+            local o = h:FindFirstChild("BeoHubUI")
+            if o then o:Destroy() end
+        end
+    end
+end)
+
+local gui = new("ScreenGui", {
+    Name = "BeoHubUI",
+    ResetOnSpawn = false,
+    IgnoreGuiInset = true,
+    DisplayOrder = 100,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+})
+parentGui(gui)
+
+-- Window
+local window = new("Frame", {
+    Name = "Window",
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    BackgroundColor3 = WHITE,
+    BackgroundTransparency = 0.02,
+    Visible = false,
+    ClipsDescendants = true,
+    Active = true,
+    ZIndex = 10,
+}, gui)
+corner(window, UDim.new(0, 16))
+new("UIGradient", {
+    Color = ColorSequence.new(Color3.fromRGB(32, 34, 56), Color3.fromRGB(16, 17, 28)),
+    Rotation = 90,
+}, window)
+local winStroke = new("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, window)
+gradient(winStroke, 0, true, true)
+local winScale = new("UIScale", { Scale = 0.85 }, window)
+local baseScale = 1
+
+local function fit()
+    local vp = cam.ViewportSize
+    window.Size = UDim2.fromOffset(math.min(560, vp.X - 24), math.min(400, vp.Y - 24))
+end
+fit()
+connect(cam:GetPropertyChangedSignal("ViewportSize"), fit)
+
+-- Header
+local header = new("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1 }, window)
+local logo = new("Frame", {
+    AnchorPoint = Vector2.new(0, 0.5),
+    Position = UDim2.new(0, 14, 0.5, 0),
+    Size = UDim2.fromOffset(28, 28),
+    BackgroundColor3 = WHITE,
+}, header)
+corner(logo, UDim.new(1, 0))
+gradient(logo, 45, true, true)
+new("TextLabel", {
+    BackgroundTransparency = 1,
+    Size = UDim2.fromScale(1, 1),
+    Text = "B",
+    Font = Enum.Font.GothamBlack,
+    TextSize = 16,
+    TextColor3 = THEME.bg,
+}, logo)
+
+local title = new("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(52, 0),
+    Size = UDim2.new(1, -110, 1, 0),
+    Text = "BeoHub v9.1",
+    Font = Enum.Font.GothamBlack,
+    TextSize = 18,
+    TextColor3 = WHITE,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
+gradient(title, 0)
+
+local closeBtn = new("TextButton", {
+    AnchorPoint = Vector2.new(1, 0.5),
+    Position = UDim2.new(1, -12, 0.5, 0),
+    Size = UDim2.fromOffset(30, 30),
+    BackgroundColor3 = THEME.item,
+    Text = "X",
+    Font = Enum.Font.GothamBold,
+    TextSize = 13,
+    TextColor3 = THEME.text,
+    AutoButtonColor = false,
+}, header)
+corner(closeBtn, UDim.new(1, 0))
+closeBtn.MouseEnter:Connect(function()
+    tween(closeBtn, { BackgroundColor3 = Color3.fromRGB(247, 118, 142) })
+end)
+closeBtn.MouseLeave:Connect(function()
+    tween(closeBtn, { BackgroundColor3 = THEME.item })
+end)
+
+local line = new("Frame", {
+    Position = UDim2.fromOffset(0, 46),
+    Size = UDim2.new(1, 0, 0, 2),
+    BackgroundColor3 = WHITE,
+    BorderSizePixel = 0,
+}, window)
+gradient(line, 0, true, false)
+
+-- Drag window (not when pressing close)
+local wdrag, wStart, wCenter = false, Vector2.zero, Vector2.zero
+header.InputBegan:Connect(function(input)
+    if not isPress(input) then return end
+    local pos = input.Position
+    local cp = closeBtn.AbsolutePosition
+    local cs = closeBtn.AbsoluteSize
+    if pos.X >= cp.X and pos.X <= cp.X + cs.X and pos.Y >= cp.Y and pos.Y <= cp.Y + cs.Y then
+        return
+    end
+    wdrag = true
+    wStart = pos
+    wCenter = window.AbsolutePosition + window.AbsoluteSize / 2
+end)
+connect(uis.InputChanged, function(input)
+    if not wdrag then return end
+    if isMove(input) then
+        local d, vp = input.Position - wStart, cam.ViewportSize
+        window.Position = UDim2.fromOffset(
+            math.clamp(wCenter.X + d.X, 40, vp.X - 40),
+            math.clamp(wCenter.Y + d.Y, 30, vp.Y - 30)
+        )
+    end
+end)
+connect(uis.InputEnded, function(input)
+    if isPress(input) then wdrag = false end
+end)
+
+-- Body
+local body = new("Frame", {
+    Position = UDim2.fromOffset(0, 48),
+    Size = UDim2.new(1, 0, 1, -48),
+    BackgroundTransparency = 1,
+}, window)
+local sidebar = new("ScrollingFrame", {
+    Position = UDim2.fromOffset(10, 10),
+    Size = UDim2.new(0, 116, 1, -20),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 2,
+    ScrollBarImageColor3 = THEME.dim,
+    CanvasSize = UDim2.new(),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+}, body)
+new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sidebar)
+local holder = new("Frame", {
+    Position = UDim2.fromOffset(136, 0),
+    Size = UDim2.new(1, -144, 1, -4),
+    BackgroundTransparency = 1,
+    ClipsDescendants = true,
+}, body)
+
+-- Toast
+local toastFrame = new("Frame", {
+    AnchorPoint = Vector2.new(0.5, 1),
+    Position = UDim2.new(0.5, 0, 1, 20),
+    Size = UDim2.new(),
+    AutomaticSize = Enum.AutomaticSize.XY,
+    BackgroundColor3 = THEME.panel,
+    Visible = false,
+    ZIndex = 100,
+}, gui)
+corner(toastFrame, UDim.new(1, 0))
+local tstroke = new("UIStroke", { Thickness = 1.5, Color = WHITE }, toastFrame)
+gradient(tstroke, 0, true, true)
+new("UIPadding", {
+    PaddingLeft = UDim.new(0, 18),
+    PaddingRight = UDim.new(0, 18),
+    PaddingTop = UDim.new(0, 9),
+    PaddingBottom = UDim.new(0, 9),
+}, toastFrame)
+local toastLabel = new("TextLabel", {
+    BackgroundTransparency = 1,
+    Size = UDim2.new(),
+    AutomaticSize = Enum.AutomaticSize.XY,
+    Font = Enum.Font.GothamMedium,
+    TextSize = 14,
+    TextColor3 = THEME.text,
+    Text = "",
+}, toastFrame)
+local toastId = 0
+local function toast(msg)
+    toastId = toastId + 1
+    local id = toastId
+    toastLabel.Text = msg
+    toastFrame.Visible = true
+    toastFrame.Position = UDim2.new(0.5, 0, 1, 20)
+    tween(toastFrame, { Position = UDim2.new(0.5, 0, 1, -28) }, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+    task.delay(2, function()
+        if id ~= toastId or not toastFrame.Parent then return end
+        local tw = TweenService:Create(toastFrame, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 1, 20) })
+        tw:Play()
+        tw.Completed:Once(function()
+            if id == toastId then toastFrame.Visible = false end
+        end)
+    end)
+end
+
+-- Tabs
+local pages, tabBtns, tabGrads, currentTab = {}, {}, {}, ""
+local cont -- active content (compat with old helpers)
+local function paintTab(n)
+    local sel = (n == currentTab)
+    if tabBtns[n] then
+        tabBtns[n].BackgroundColor3 = sel and WHITE or THEME.item
+        tabBtns[n].TextColor3 = sel and THEME.bg or THEME.text
+    end
+    if tabGrads[n] then tabGrads[n].Enabled = sel end
+end
+
+local function selectTab(name)
+    if name == currentTab then return end
+    currentTab = name
+    for n, pg in pairs(pages) do
+        pg.Visible = (n == name)
+        paintTab(n)
+    end
+    cont = pages[name]
+    local pg = pages[name]
+    if pg then
+        pg.Position = UDim2.fromOffset(0, 14)
+        tween(pg, { Position = UDim2.fromOffset(0, 0) }, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+    end
+end
+
+local function addPage(name, icon)
+    local sf = new("ScrollingFrame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 3,
+        ScrollBarImageColor3 = THEME.dim,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        Visible = false,
+    }, holder)
+    new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+    new("UIPadding", {
+        PaddingTop = UDim.new(0, 10),
+        PaddingRight = UDim.new(0, 8),
+        PaddingBottom = UDim.new(0, 10),
+    }, sf)
+    pages[name] = sf
+
+    local b = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 40),
+        BackgroundColor3 = THEME.item,
+        Text = icon .. "  " .. name,
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        TextColor3 = THEME.text,
+        AutoButtonColor = false,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        LayoutOrder = nextOrder(),
+    }, sidebar)
+    new("UIPadding", { PaddingLeft = UDim.new(0, 10) }, b)
+    corner(b, UDim.new(0, 12))
+    tabBtns[name] = b
+    tabGrads[name] = gradient(b, 0, false)
+    b.MouseEnter:Connect(function()
+        if name ~= currentTab then tween(b, { BackgroundColor3 = Color3.fromRGB(56, 60, 88) }) end
+    end)
+    b.MouseLeave:Connect(function()
+        if name ~= currentTab then tween(b, { BackgroundColor3 = THEME.item }) end
+    end)
+    b.Activated:Connect(function() selectTab(name) end)
+    return sf
+end
+
+local function card(parent, h)
+    local f = new("Frame", {
+        Size = UDim2.new(1, 0, 0, h),
+        BackgroundColor3 = WHITE,
+        LayoutOrder = nextOrder(),
+    }, parent)
+    corner(f, UDim.new(0, 12))
+    new("UIGradient", {
+        Color = ColorSequence.new(THEME.item, Color3.fromRGB(33, 36, 56)),
+        Rotation = 90,
+    }, f)
+    new("UIStroke", { Color = WHITE, Transparency = 0.9, Thickness = 1 }, f)
+    return f
+end
+
+local function section(text)
+    local parent = cont
+    local f = new("Frame", {
+        Size = UDim2.new(1, 0, 0, 20),
+        BackgroundTransparency = 1,
+        LayoutOrder = nextOrder(),
+    }, parent)
+    local bar = new("Frame", {
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.fromScale(0, 0.5),
+        Size = UDim2.fromOffset(4, 14),
+        BackgroundColor3 = WHITE,
+    }, f)
+    corner(bar, UDim.new(1, 0))
+    gradient(bar, 90)
+    new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.new(1, -12, 1, 0),
+        Text = text,
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        TextColor3 = THEME.dim,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, f)
+end
+
+local function label(text, size, color, bold)
+    return new("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        Text = text,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        TextSize = size or 13,
+        TextColor3 = color or THEME.dim,
+        Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham,
+        LayoutOrder = nextOrder(),
+    }, cont)
+end
+
+local function addBtn(text, cb, danger)
+    local base = THEME.item
+    local b = new("TextButton", {
+        Size = UDim2.new(1, 0, 0, 40),
+        BackgroundColor3 = base,
+        Text = text,
+        AutoButtonColor = false,
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        LayoutOrder = nextOrder(),
+        TextColor3 = danger and Color3.fromRGB(255, 130, 150) or THEME.text,
+    }, cont)
+    corner(b, UDim.new(0, 12))
+    new("UIStroke", {
+        Color = danger and Color3.fromRGB(247, 118, 142) or WHITE,
+        Transparency = danger and 0.6 or 0.9,
+    }, b)
+    b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = Color3.fromRGB(58, 62, 92) }) end)
+    b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = base }) end)
+    b.Activated:Connect(function() pcall(cb) end)
+    return b
+end
+
+local function addToggle(text, get, set)
+    local row = card(cont, 42)
+    new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(14, 0),
+        Size = UDim2.new(1, -80, 1, 0),
+        Text = text,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 14,
+        TextColor3 = THEME.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, row)
+    local sw = new("Frame", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(46, 24),
+        BackgroundColor3 = THEME.bg,
+    }, row)
+    corner(sw, UDim.new(1, 0))
+    local swGrad = gradient(sw, 0, false)
+    local knob = new("Frame", {
+        AnchorPoint = Vector2.new(0, 0.5),
+        Size = UDim2.fromOffset(18, 18),
+        Position = UDim2.new(0, 3, 0.5, 0),
+        BackgroundColor3 = WHITE,
+    }, sw)
+    corner(knob, UDim.new(1, 0))
+
+    local state = get() and true or false
+    local function paint()
+        tween(knob, {
+            Position = state and UDim2.new(1, -21, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+        }, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+        sw.BackgroundColor3 = state and WHITE or THEME.bg
+        swGrad.Enabled = state
+    end
+    paint()
+
+    local hit = new("TextButton", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = "",
+    }, row)
+    hit.Activated:Connect(function()
+        state = not state
+        paint()
+        set(state)
+        saveCfg()
+        toast(text .. (state and "  ·  ON" or "  ·  OFF"))
+    end)
+end
+
+local activeDrag, activePage
+local function addSlider(text, minV, maxV, get, set)
+    local f = card(cont, 64)
+    new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(14, 8),
+        Size = UDim2.new(1, -90, 0, 20),
+        Text = text,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 14,
+        TextColor3 = THEME.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, f)
+    local pill = new("Frame", {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -12, 0, 8),
+        Size = UDim2.fromOffset(52, 22),
+        BackgroundColor3 = THEME.bg,
+    }, f)
+    corner(pill, UDim.new(1, 0))
+    local val = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = UDim2.fromScale(1, 1),
+        Font = Enum.Font.GothamBold,
+        TextSize = 13,
+        TextColor3 = WHITE,
+    }, pill)
+    gradient(val, 0)
+
+    local hit = new("Frame", {
+        Position = UDim2.new(0, 14, 0, 34),
+        Size = UDim2.new(1, -28, 0, 26),
+        BackgroundTransparency = 1,
+    }, f)
+    local track = new("Frame", {
+        AnchorPoint = Vector2.new(0, 0.5),
+        Position = UDim2.fromScale(0, 0.5),
+        Size = UDim2.new(1, 0, 0, 8),
+        BackgroundColor3 = THEME.bg,
+    }, hit)
+    corner(track, UDim.new(1, 0))
+    local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE }, track)
+    corner(fill, UDim.new(1, 0))
+    gradient(fill, 0)
+    local knob = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(20, 20),
+        Position = UDim2.fromScale(0, 0.5),
+        BackgroundColor3 = WHITE,
+    }, track)
+    corner(knob, UDim.new(1, 0))
+    local ks = new("UIStroke", { Thickness = 3, Color = WHITE }, knob)
+    gradient(ks, 45)
+
+    local function setAlpha(a, fire)
+        a = math.clamp(a, 0, 1)
+        fill.Size = UDim2.fromScale(a, 1)
+        knob.Position = UDim2.fromScale(a, 0.5)
+        local step = (maxV - minV) <= 5 and 0.05 or 1
+        local v = minV + (maxV - minV) * a
+        if step >= 1 then
+            v = math.floor(v + 0.5)
+        else
+            v = math.floor(v / step + 0.5) * step
+            v = math.floor(v * 100 + 0.5) / 100
+        end
+        val.Text = tostring(v)
+        if fire then
+            set(v)
+            saveCfg()
+        end
+    end
+    local cur = tonumber(get()) or minV
+    setAlpha((cur - minV) / math.max(maxV - minV, 0.001), false)
+
+    local function fromX(x)
+        setAlpha((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), true)
+    end
+    hit.InputBegan:Connect(function(input)
+        if isPress(input) then
+            activeDrag, activePage = fromX, cont
+            if cont and cont:IsA("ScrollingFrame") then cont.ScrollingEnabled = false end
+            fromX(input.Position.X)
+            tween(knob, { Size = UDim2.fromOffset(25, 25) })
+        end
+    end)
+end
+
+connect(uis.InputChanged, function(input)
+    if activeDrag and isMove(input) then activeDrag(input.Position.X) end
+end)
+connect(uis.InputEnded, function(input)
+    if activeDrag and isPress(input) then
+        activeDrag = nil
+        if activePage and activePage:IsA("ScrollingFrame") then
+            activePage.ScrollingEnabled = true
+        end
+    end
+end)
+
+local function addDropdown(text, list, get, set)
+    local f = card(cont, 70)
+    new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(14, 6),
+        Size = UDim2.new(1, -28, 0, 18),
+        Text = text,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 13,
+        TextColor3 = THEME.text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, f)
+    local box = new("TextButton", {
+        Position = UDim2.fromOffset(14, 30),
+        Size = UDim2.new(1, -28, 0, 28),
+        BackgroundColor3 = THEME.bg,
+        Text = tostring(get() or (list[1] or "")),
+        Font = Enum.Font.GothamBold,
+        TextSize = 12,
+        TextColor3 = THEME.text,
+        AutoButtonColor = false,
+    }, f)
+    corner(box, UDim.new(0, 8))
+    local idx = 1
+    for i, v in ipairs(list) do
+        if tostring(v) == tostring(get()) then idx = i break end
+    end
+    box.Activated:Connect(function()
+        if #list == 0 then return end
+        idx = idx % #list + 1
+        local v = list[idx]
+        box.Text = tostring(v)
+        set(v)
+        saveCfg()
+        toast(text .. " → " .. tostring(v))
+    end)
+end
+
+local function addSkillRow()
+    local r = card(cont, 44)
+    local row = new("Frame", {
+        Size = UDim2.new(1, -16, 1, -10),
+        Position = UDim2.new(0, 8, 0, 5),
+        BackgroundTransparency = 1,
+    }, r)
+    local list = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0, 6),
+    }, row)
+    local keys = { { "Z", "SkZ" }, { "X", "SkX" }, { "C", "SkC" }, { "V", "SkV" } }
+    for _, k in ipairs(keys) do
+        local name, key = k[1], k[2]
+        local b = new("TextButton", {
+            Size = UDim2.fromOffset(48, 28),
+            BackgroundColor3 = getgenv()[key] and THEME.accent or THEME.bg,
+            Text = name,
+            Font = Enum.Font.GothamBold,
+            TextSize = 13,
+            TextColor3 = THEME.text,
+            AutoButtonColor = false,
+        }, row)
+        corner(b, UDim.new(0, 8))
+        b.Activated:Connect(function()
+            getgenv()[key] = not getgenv()[key]
+            b.BackgroundColor3 = getgenv()[key] and THEME.accent or THEME.bg
+            saveCfg()
+        end)
+    end
+end
+
+local function applyUiAccent()
+    local name = getgenv().UiAccent or "Cyan"
+    local p = PALETTES[name] or PALETTES.Cyan
+    THEME.accent, THEME.accent2 = p[1], p[2]
+    for _, g in ipairs(grads) do
+        if g.Parent then
+            g.Color = ColorSequence.new(p[1], p[2])
+        end
+    end
+end
+
+
+-- list helpers (bait/rod)
+local function getBuyableBaitList()
+    local list, seen = {}, {}
+    local info = rep:FindFirstChild("Info")
+    local baitFolder = info and info:FindFirstChild("Bait")
+    if baitFolder then
+        for _, c in ipairs(baitFolder:GetChildren()) do
+            if c:IsA("ModuleScript") then
+                local ok, data = pcall(require, c)
+                if ok and type(data) == "table" and not data.Ingredient and not seen[c.Name] then
+                    seen[c.Name] = true
+                    table.insert(list, c.Name)
+                end
+            end
+        end
+    end
+    local itemFolder = info and info:FindFirstChild("Item")
+    if itemFolder then
+        for _, c in ipairs(itemFolder:GetChildren()) do
+            if c:IsA("ModuleScript") and not seen[c.Name] then
+                local ok, data = pcall(require, c)
+                if ok and type(data) == "table" and data.Type == "Bait" and not data.Ingredient then
+                    seen[c.Name] = true
+                    table.insert(list, c.Name)
+                end
+            end
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+local function getCraftableBaitList()
+    local list, seen = {}, {}
+    local info = rep:FindFirstChild("Info")
+    local baitFolder = info and info:FindFirstChild("Bait")
+    if baitFolder then
+        for _, c in ipairs(baitFolder:GetChildren()) do
+            if c:IsA("ModuleScript") then
+                local ok, data = pcall(require, c)
+                if ok and type(data) == "table" and data.Ingredient and not seen[c.Name] then
+                    seen[c.Name] = true
+                    table.insert(list, c.Name)
+                end
+            end
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+local function getRodList()
+    local list, seen = {}, {}
+    local info = rep:FindFirstChild("Info")
+    local inv = info and info:FindFirstChild("Inventory")
+    if inv then
+        for _, c in ipairs(inv:GetChildren()) do
+            if c:IsA("ModuleScript") then
+                local ok, data = pcall(require, c)
+                if ok and type(data) == "table" and data.Ingredient and data.Type == "Fishing Rod" and not seen[c.Name] then
+                    seen[c.Name] = true
+                    table.insert(list, c.Name)
+                end
+            end
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+-- Build pages
+local fish = addPage("Fish", "🎣")
+local shop = addPage("Shop", "🛒")
+local char = addPage("Char", "🏃")
+local esp = addPage("ESP", "👁")
+local tp = addPage("TP", "📍")
+local quest = addPage("Quest", "📜")
+local boss = addPage("Boss", "⚔")
+local setp = addPage("Set", "⚙")
+local info = addPage("Info", "💡")
+
+cont = fish
+section("AUTO FISH")
+addToggle("Auto Cast", function() return getgenv().AutoCast end, function(v) getgenv().AutoCast = v end)
+addSlider("Cast Delay (Sec)", 0.2, 3, function() return tonumber(getgenv().CastDelay) or 0.55 end, function(v) getgenv().CastDelay = v end)
+addToggle("Hold Bar", function() return getgenv().HoldBar end, function(v) getgenv().HoldBar = v end)
+addToggle("Fake Fish Btn", function() return getgenv().FakeBtn end, function(v)
+    getgenv().FakeBtn = v
+    if getgenv().BeoFishButton then getgenv().BeoFishButton.Visible = v end
+end)
+section("BOSS FISH FILTER")
+addDropdown("Fish Filter", {"Off", "All Boss", "Normal Boss", "Secret Boss"}, function()
+    return getgenv().FishFilter or "Off"
+end, function(v) getgenv().FishFilter = v end)
+addToggle("Boss Notify", function() return getgenv().FishDbg end, function(v) getgenv().FishDbg = v end)
+section("SKILLS")
+addToggle("All Skills", function() return getgenv().AllSkill end, function(v) getgenv().AllSkill = v end)
+addSkillRow()
+
+cont = shop
+section("SELL")
+addToggle("Auto Sell", function() return getgenv().AutoSell end, function(v) getgenv().AutoSell = v end)
+addSlider("Sell Delay", 1, 60, function() return getgenv().SellDelay or 6 end, function(v) getgenv().SellDelay = v end)
+addBtn("Sell All Now", function()
+    if evs:FindFirstChild("SellFish") then evs.SellFish:FireServer("All") end
+end)
+section("BUY BAIT")
+addToggle("Auto Buy Bait", function() return getgenv().AutoBuyBait end, function(v) getgenv().AutoBuyBait = v end)
+addDropdown("Buy Bait", getBuyableBaitList(), function() return getgenv().BuyBaitName end, function(v) getgenv().BuyBaitName = v end)
+addSlider("Buy Amount", 1, 100, function() return getgenv().BuyBaitAmount or 1 end, function(v) getgenv().BuyBaitAmount = v end)
+addSlider("Buy Delay (Sec)", 1, 120, function() return getgenv().BuyBaitDelay or 5 end, function(v) getgenv().BuyBaitDelay = v end)
+addBtn("Buy Bait Now", function()
+    local name = getgenv().BuyBaitName
+    if not name or name == "" then return end
+    local r = evs:FindFirstChild("BuyBait") or evs:FindFirstChild("PurchaseBait") or evs:FindFirstChild("BuyItem")
+    if r then r:FireServer(name, math.max(1, math.floor(getgenv().BuyBaitAmount or 1))) end
+end)
+section("CRAFT BAIT")
+addToggle("Auto Craft Bait", function() return getgenv().AutoCraftBait end, function(v) getgenv().AutoCraftBait = v end)
+addDropdown("Craft Bait", getCraftableBaitList(), function() return getgenv().CraftBaitName end, function(v) getgenv().CraftBaitName = v end)
+addSlider("Craft Amount", 1, 100, function() return getgenv().CraftBaitAmount or 1 end, function(v) getgenv().CraftBaitAmount = v end)
+addBtn("Craft Bait Now", function()
+    local name = getgenv().CraftBaitName
+    if not name or name == "" then return end
+    if evs:FindFirstChild("CraftBait") then
+        evs.CraftBait:FireServer(name, math.max(1, math.floor(getgenv().CraftBaitAmount or 1)))
+    end
+end)
+section("CRAFT ROD")
+addToggle("Auto Craft Rod", function() return getgenv().AutoCraftRod end, function(v) getgenv().AutoCraftRod = v end)
+addDropdown("Craft Rod", getRodList(), function() return getgenv().CraftRodName end, function(v) getgenv().CraftRodName = v end)
+addBtn("Craft Rod Now", function()
+    local name = getgenv().CraftRodName
+    if not name or name == "" then return end
+    if evs:FindFirstChild("CraftRod") then evs.CraftRod:FireServer(name) end
+end)
+
+cont = char
+section("MOVEMENT")
+addToggle("Speed Control", function() return getgenv().SpdCtrl end, function(v) getgenv().SpdCtrl = v end)
+addSlider("Walk Speed", 16, 80, function() return getgenv().SpdNorm or 46 end, function(v) getgenv().SpdNorm = v end)
+addToggle("Walk on Water", function() return getgenv().Water end, function(v)
+    getgenv().Water = v
+    pcall(function() setWalkOnWater(v) end)
+end)
+addToggle("Instant Interact", function() return getgenv().InstantInteract end, function(v) getgenv().InstantInteract = v end)
+section("POSITION")
+addBtn("Save Position", function()
+    local c = me.Character
+    local hrp = c and c:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        local p = hrp.Position
+        getgenv().SavedPos = math.floor(p.X) .. "," .. math.floor(p.Y) .. "," .. math.floor(p.Z)
+        saveCfg()
+        toast("Saved position")
+    end
+end)
+addToggle("Auto TP Position", function() return getgenv().AutoTPPos end, function(v) getgenv().AutoTPPos = v end)
+addBtn("Delete Position", function() getgenv().SavedPos = ""; saveCfg() end)
+addBtn("Copy Coordinates", function()
+    local c = me.Character
+    if c and c:FindFirstChild("HumanoidRootPart") then
+        local p = c.HumanoidRootPart.Position
+        local s = math.floor(p.X) .. ", " .. math.floor(p.Y) .. ", " .. math.floor(p.Z)
+        if setclipboard then setclipboard(s) end
+        toast("Copied: " .. s)
+    end
+end)
+section("VISUAL")
+addToggle("FullBright", function() return getgenv().FullBright end, function(v)
+    getgenv().FullBright = v
+    pcall(applyLighting)
+end)
+addToggle("No Fog", function() return getgenv().NoFog end, function(v)
+    getgenv().NoFog = v
+    pcall(applyLighting)
+end)
+addToggle("Anti AFK", function() return getgenv().AntiAFK end, function(v) getgenv().AntiAFK = v end)
+
+cont = esp
+section("WORLD")
+addToggle("Taoist", function() return getgenv().ESP_T end, function(v)
+    getgenv().ESP_T = v
+    if v then beoNotify("ESP", "Taoist ON", 2) end
+end)
+addToggle("Maoshan", function() return getgenv().ESP_M end, function(v)
+    getgenv().ESP_M = v
+    if v then beoNotify("ESP", "Maoshan ON", 2) end
+end)
+addToggle("Players", function() return getgenv().ESP_P end, function(v)
+    getgenv().ESP_P = v
+    if v then beoNotify("ESP", "Players ON", 2) end
+end)
+
+cont = tp
+section("ISLANDS")
+local islands = {
+    { "Beginning", -201, 6, 35 }, { "Bamboo", -1223, 6, -25 }, { "Fallout", 65, 6, 1181 },
+    { "Sovereign", -1277, 6, 1239 }, { "Perch", -62, 9, -1322 }, { "Frost", -1366, 9, -1496 },
+    { "Coconut", 1493, 6, -1431 }, { "Amber", 1259, 6, 1401 }, { "Battlefield", 1393, 6, 169 },
+    { "MistPeak", 2660, 6, -87 }, { "World Angler", -2417, 7, -204 }, { "Weather", -2911, 6, 1212 },
+    { "Mystic Reef", -2657, 6, -1303 },
+}
+for _, v in ipairs(islands) do
+    local n, x, y, z = v[1], v[2], v[3], v[4]
+    addBtn(n, function()
+        local c = me.Character
+        if c and c:FindFirstChild("HumanoidRootPart") then
+            c.HumanoidRootPart.CFrame = CFrame.new(x, y, z)
+        end
+    end)
+end
+
+cont = quest
+section("DAILY")
+addToggle("Auto Claim Daily Quest", function() return getgenv().AutoClaimDaily end, function(v) getgenv().AutoClaimDaily = v end)
+addToggle("Auto Daily Reward", function() return getgenv().AutoDailyReward end, function(v) getgenv().AutoDailyReward = v end)
+section("TICKET QUEST")
+addToggle("Auto Ticket Quest", function() return getgenv().AutoTicketQuest end, function(v) getgenv().AutoTicketQuest = v end)
+addDropdown("Ticket Mode", {"Hard", "Easy"}, function() return getgenv().TicketQuestMode or "Hard" end, function(v) getgenv().TicketQuestMode = v end)
+section("ZENG TIANGUO")
+addToggle("Auto Zeng Quest", function() return getgenv().AutoZengQuest end, function(v) getgenv().AutoZengQuest = v end)
+addToggle("Filter Skill 100 Quest", function() return getgenv().AutoFilterZengQuest end, function(v)
+    getgenv().AutoFilterZengQuest = v
+end)
+section("BASIC BAIT")
+addToggle("Auto Equip Basic Bait", function() return getgenv().AutoEquipBasicBait end, function(v)
+    getgenv().AutoEquipBasicBait = v
+    if v then
+        pcall(function() StepAutoEquipBasicBait(true) end)
+    end
+end)
+addSlider("Min Basic Bait", 20, 500, function() return tonumber(getgenv().MinBasicBait) or 100 end, function(v) getgenv().MinBasicBait = v end)
+addBtn("Equip Basic Now", function() pcall(function() StepAutoEquipBasicBait(true) end) end)
+addBtn("Buy 100 Basic Now", function() pcall(function() DoBuyBasicBait(100) end) end)
+
+cont = boss
+label("⚠ Auto MiniGame / Enzo / Long may BAN during waves. Use at your own risk.", 12, Color3.fromRGB(255, 140, 140), true)
+section("MINIGAME")
+addToggle("Auto MiniGame", function() return getgenv().MiniGame end, function(v) getgenv().MiniGame = v end)
+addSlider("MiniGame Delay", 0.05, 0.5, function() return tonumber(getgenv().MiniGameDelay) or 0.12 end, function(v) getgenv().MiniGameDelay = v end)
+section("BOSS FARM")
+addDropdown("Boss Mode", {"Normal", "Hard", "Nightmare"}, function()
+    return getgenv().BossMode or "Normal"
+end, function(v) getgenv().BossMode = v end)
+addToggle("Auto Enzo", function() return getgenv().AutoEnzo end, function(v)
+    getgenv().AutoEnzo = v
+    if v then getgenv().AutoLong = false end
+end)
+addToggle("Auto Long DiaoHai", function() return getgenv().AutoLong end, function(v)
+    getgenv().AutoLong = v
+    if v then getgenv().AutoEnzo = false end
+end)
+
+cont = setp
+section("UI COLOR")
+addDropdown("Accent Color", {"Cyan", "Green", "Purple", "Orange", "Pink", "Red", "White"}, function()
+    return getgenv().UiAccent or "Cyan"
+end, function(v)
+    getgenv().UiAccent = v
+    pcall(applyUiAccent)
+    saveCfg()
+end)
+addBtn("Apply Accent Now", function() pcall(applyUiAccent) toast("Accent applied") end)
+section("ADMIN")
+addToggle("Anti Admin", function() return getgenv().AntiAdmin end, function(v) getgenv().AntiAdmin = v end)
+addBtn("Fix Lag", function()
+    pcall(function()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/hayaccphuhhhs-droid/Beohub/refs/heads/main/Fix%20lag"))()
+    end)
+    toast("Fix Lag loaded")
+end)
+section("SERVER")
+addBtn("Rejoin", function()
+    pcall(function()
+        game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, game.JobId, me)
+    end)
+end)
+addBtn("Server Hop", function()
+    pcall(function()
+        game:GetService("TeleportService"):Teleport(game.PlaceId, me)
+    end)
+end)
+addBtn("Copy JobId", function()
+    if setclipboard then setclipboard(game.JobId) end
+    toast("JobId copied")
+end)
+addBtn("Unload Hub", function()
+    pcall(unloadHub)
+end, true)
+
+cont = info
+label("BeoHub v9.1 — Nexus UI", 18, THEME.text, true)
+label("Heavyweight Fishing keyless hub.\nTabs: Fish / Shop / Char / ESP / TP / Quest / Boss / Set\nGlow button · drag window · mobile + PC (RightControl).", 13, THEME.dim)
+label("Boss/MiniGame can risk ban during waves.", 12, Color3.fromRGB(255, 140, 140))
+
+-- Round toggle
+local holderBtn = new("Frame", {
+    Name = "ToggleHolder",
+    Size = UDim2.fromOffset(60, 60),
+    Position = UDim2.new(0, 18, 0.5, -30),
+    BackgroundTransparency = 1,
+    ZIndex = 50,
+}, gui)
+local glow = new("Frame", {
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(68, 68),
+    BackgroundColor3 = WHITE,
+    BackgroundTransparency = 0.7,
+    ZIndex = 1,
+}, holderBtn)
+corner(glow, UDim.new(1, 0))
+gradient(glow, 0, true, true)
+TweenService:Create(glow, TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+    Size = UDim2.fromOffset(84, 84),
+    BackgroundTransparency = 0.92,
+}):Play()
+
+local toggle = new("TextButton", {
+    Name = "Toggle",
+    Size = UDim2.fromScale(1, 1),
+    BackgroundColor3 = WHITE,
+    Text = "B",
+    Font = Enum.Font.GothamBlack,
+    TextSize = 26,
+    TextColor3 = THEME.bg,
+    AutoButtonColor = false,
+    ZIndex = 2,
+}, holderBtn)
+corner(toggle, UDim.new(1, 0))
+gradient(toggle, 45, true, true)
+new("UIStroke", { Thickness = 3, Color = WHITE, Transparency = 0.35 }, toggle)
+local tScale = new("UIScale", { Scale = 1 }, toggle)
+
+local isOpen = false
+local function setOpen(v)
+    v = v and true or false
+    if v == isOpen then return end
+    isOpen = v
+    toggle.Text = v and "x" or "B"
+    if v then
+        fit()
+        window.Visible = true
+        window.Active = true
+        winScale.Scale = baseScale * 0.85
+        tween(winScale, { Scale = baseScale }, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+    else
+        local tw = TweenService:Create(winScale, TweenInfo.new(0.14), { Scale = baseScale * 0.85 })
+        tw:Play()
+        tw.Completed:Once(function()
+            if not isOpen then window.Visible = false end
+        end)
+    end
+end
+
+closeBtn.Active = true
+closeBtn.MouseButton1Click:Connect(function() setOpen(false) end)
+closeBtn.Activated:Connect(function() setOpen(false) end)
+
+-- round button: click = open/close, drag = move (uses InputEnded - works on mobile)
+local dragging, moved = false, false
+local dragStart, startPos = Vector2.zero, Vector2.zero
+local pressToken = 0
+
+glow.Active = false
+toggle.Active = true
+toggle.Selectable = true
+holderBtn.Active = true
+holderBtn.ZIndex = 120
+toggle.ZIndex = 121
+
+local function onTogglePress(input)
+    if not isPress(input) then return end
+    dragging = true
+    moved = false
+    dragStart = input.Position
+    startPos = holderBtn.AbsolutePosition
+    pressToken = pressToken + 1
+    local token = pressToken
+    tween(tScale, { Scale = 0.9 }, TweenInfo.new(0.08))
+end
+
+local function onToggleRelease(input)
+    if not dragging then return end
+    if not isPress(input) then return end
+    dragging = false
+    tween(tScale, { Scale = 1 }, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+    if not moved then
+        setOpen(not isOpen)
+    end
+end
+
+toggle.InputBegan:Connect(onTogglePress)
+
+connect(uis.InputChanged, function(input)
+    if not dragging then return end
+    if not isMove(input) then return end
+    local d = input.Position - dragStart
+    if d.Magnitude > 12 then
+        moved = true
+        local vp = cam.ViewportSize
+        holderBtn.Position = UDim2.fromOffset(
+            math.clamp(startPos.X + d.X, 0, vp.X - 60),
+            math.clamp(startPos.Y + d.Y, 0, vp.Y - 60)
+        )
+    end
+end)
+
+connect(uis.InputEnded, function(input)
+    onToggleRelease(input)
+end)
+
+-- backup click (PC)
+toggle.MouseButton1Click:Connect(function()
+    if moved then return end
+    -- InputEnded already toggles; skip double on mobile by short debounce
+end)
+
+connect(uis.InputBegan, function(input, processed)
+    if processed then return end
+    if input.KeyCode == Enum.KeyCode.RightControl then
+        setOpen(not isOpen)
+    end
+end)
+
+connect(run.RenderStepped, function()
+    local rot = (os.clock() * 50) % 360
+    for _, g in ipairs(spinGrads) do
+        if g.Parent then g.Rotation = rot end
+    end
+end)
+
+pcall(applyUiAccent)
+selectTab("Fish")
+
+
+task.spawn(function()
+    while true do
+        local d = tonumber(getgenv().CastDelay) or 0.55
+        d = math.clamp(d, 0.2, 5)
+        task.wait(d + math.random() * 0.15)
+        if getgenv().AutoCast and not getgenv().AdminIn then
+            pcall(function()
+                local c = me.Character
+                local g = me.PlayerGui:FindFirstChild("MainGui")
+                if c and g then
+                    local f = c:GetAttribute("Fishing")
+                    local fu = g:FindFirstChild("Fishing")
+                    if not f and (not fu or not fu.Visible) then
+                        if evs:FindFirstChild("Fishing") then
+                            evs.Fishing:FireServer()
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+task.spawn(function()
+    local lastBuy, lastCB, lastCR = 0, 0, 0
+    while task.wait(0.4) do
+        if getgenv().AdminIn then continue end
+        local now = os.clock()
+        if getgenv().AutoSell then
+            pcall(function()
+                if evs:FindFirstChild("SellFish") then evs.SellFish:FireServer("All") end
+            end)
+            task.wait(getgenv().SellDelay or 6)
+        end
+        if getgenv().AutoBuyBait and getgenv().BuyBaitName ~= "" then
+            local d = math.max(1, tonumber(getgenv().BuyBaitDelay) or 5)
+            if now - lastBuy >= d then
+                lastBuy = now
+                pcall(function()
+                    local r = evs:FindFirstChild("BuyBait") or evs:FindFirstChild("PurchaseBait") or evs:FindFirstChild("BuyItem")
+                    if r then r:FireServer(getgenv().BuyBaitName, math.max(1, math.floor(getgenv().BuyBaitAmount or 1))) end
+                end)
+            end
+        end
+        if getgenv().AutoCraftBait and getgenv().CraftBaitName ~= "" and now - lastCB >= 2 then
+            lastCB = now
+            pcall(function()
+                if evs:FindFirstChild("CraftBait") then
+                    evs.CraftBait:FireServer(getgenv().CraftBaitName, math.max(1, math.floor(getgenv().CraftBaitAmount or 1)))
+                end
+            end)
+        end
+        if getgenv().AutoCraftRod and getgenv().CraftRodName ~= "" and now - lastCR >= 2 then
+            lastCR = now
+            pcall(function()
+                if evs:FindFirstChild("CraftRod") then evs.CraftRod:FireServer(getgenv().CraftRodName) end
+            end)
+        end
+    end
+end)
+
+local function useSk(k)
+    pcall(function()
+        local r = evs:FindFirstChild("UseSkill") or evs:FindFirstChild("CastSkill")
+        if r then r:FireServer(k) return end
+        vim:SendKeyEvent(true, Enum.KeyCode[k], false, game)
+        task.wait(0.05)
+        vim:SendKeyEvent(false, Enum.KeyCode[k], false, game)
+    end)
+end
+task.spawn(function()
+    while true do
+        task.wait(0.55 + math.random() * 0.25)
+        if getgenv().AdminIn then continue end
+        pcall(function()
+            local c = me.Character
+            if not c or not c:FindFirstChildOfClass("Humanoid") then return end
+            local function gap() task.wait(0.12 + math.random() * 0.08) end
+            if getgenv().AllSkill then
+                useSk("Z") gap() useSk("X") gap() useSk("C") gap() useSk("V")
+            else
+                if getgenv().SkZ then useSk("Z") gap() end
+                if getgenv().SkX then useSk("X") gap() end
+                if getgenv().SkC then useSk("C") gap() end
+                if getgenv().SkV then useSk("V") end
+            end
+        end)
+    end
+end)
+
+local FishingGui, FishingBar, boundBar, barPosConn
+local isLockingBar = false
+local CENTER = UDim2.new(0.5, 0, 0.5, 0)
+
+local function refreshGui()
+    local mg = me.PlayerGui:FindFirstChild("MainGui")
+    FishingGui = mg and mg:FindFirstChild("Fishing")
+    local bf = FishingGui and FishingGui:FindFirstChild("BarFrame")
+    FishingBar = bf and bf:FindFirstChild("Bar")
+end
+
+local function LockBar()
+    if isLockingBar or not getgenv().HoldBar or getgenv().AdminIn then return end
+    if not FishingGui or not FishingGui.Visible or not FishingBar then return end
+    isLockingBar = true
+    local c = me.Character
+    if c and (tonumber(c:GetAttribute("GuildPower")) or 0) < 99999999 then
+        pcall(function()
+            c:SetAttribute("GuildPower", 99999999)
+            local stats = c:FindFirstChild("Stats")
+            local rp = stats and stats:FindFirstChild("RodPower")
+            if rp then local o = rp.Value; rp.Value = o + 1; rp.Value = o end
+        end)
+    end
+    pcall(function()
+        FishingBar:TweenPosition(CENTER, Enum.EasingDirection.InOut, Enum.EasingStyle.Linear, 0, true)
+        FishingBar.Position = CENTER
+    end)
+    isLockingBar = false
+end
+
+local function BindBar()
+    if FishingBar and FishingBar ~= boundBar then
+        if barPosConn then pcall(function() barPosConn:Disconnect() end) end
+        boundBar = FishingBar
+        barPosConn = FishingBar:GetPropertyChangedSignal("Position"):Connect(function()
+            if not isLockingBar and getgenv().HoldBar and FishingBar and FishingBar.Position.X.Scale ~= 0.5 then
+                LockBar()
+            end
+        end)
+    end
+end
+
+local lastProgFire = 0
+run.RenderStepped:Connect(function()
+    if not getgenv().HoldBar or getgenv().AdminIn then return end
+    refreshGui()
+    if FishingGui and FishingGui.Visible then
+        BindBar()
+        LockBar()
+        local now = os.clock()
+        if now - lastProgFire >= 0.4 then
+            lastProgFire = now
+            pcall(function()
+                if evs:FindFirstChild("UpdateFishProgression") then
+                    evs.UpdateFishProgression:FireServer()
+                end
+            end)
+        end
+    end
+end)
+
+run.Stepped:Connect(function()
+    pcall(function()
+        local c = me.Character
+        if not c then return end
+        local h = c:FindFirstChildOfClass("Humanoid")
+        if not h then return end
+        if getgenv().SpdCtrl then
+            h.WalkSpeed = c:GetAttribute("Fishing") and (getgenv().SpdFish or 0) or (getgenv().SpdNorm or 46)
+        end
+    end)
+end)
+pcall(function()
+    for _, g in ipairs({ game.CoreGui, me.PlayerGui }) do
+        local o = g:FindFirstChild("BeoFishBtn")
+        if o then o:Destroy() end
+    end
+end)
+local fg = Instance.new("ScreenGui")
+fg.Name = "BeoFishBtn"
+fg.ResetOnSpawn = false
+pcall(function() fg.Parent = game.CoreGui end)
+if not fg.Parent then fg.Parent = me:WaitForChild("PlayerGui") end
+local fb = Instance.new("TextButton", fg)
+fb.Size = UDim2.new(0, 72, 0, 72)
+fb.Position = UDim2.new(0.86, 0, 0.46, 0)
+fb.BackgroundColor3 = Color3.fromRGB(190, 190, 190)
+fb.Text = "fish"
+fb.TextColor3 = Color3.fromRGB(25, 25, 25)
+fb.Font = Enum.Font.GothamBold
+fb.TextSize = 14
+fb.BorderSizePixel = 0
+fb.Visible = getgenv().FakeBtn
+Instance.new("UICorner", fb).CornerRadius = UDim.new(1, 0)
+getgenv().BeoFishButton = fb
+fb.MouseButton1Click:Connect(function()
+    pcall(function() if evs:FindFirstChild("Fishing") then evs.Fishing:FireServer() end end)
+end)
+
+local oW, wS = {}, false
+function setWalkOnWater(on)
+    if on then
+        for _, v in pairs(workspace:GetDescendants()) do
+            if v:IsA("BasePart") and v.Name:lower() == "water" then
+                if oW[v] == nil then oW[v] = v.CanCollide end
+                v.CanCollide = true
+            end
+        end
+        local ocean = workspace:FindFirstChild("Ocean")
+        if ocean then
+            for _, waterPart in ipairs(ocean:GetChildren()) do
+                if waterPart.Name == "Water" and waterPart:IsA("BasePart") then
+                    if oW[waterPart] == nil then oW[waterPart] = waterPart.CanCollide end
+                    waterPart.CanCollide = true
+                end
+            end
+        end
+    else
+        for w, o in pairs(oW) do
+            if w and w.Parent then w.CanCollide = o end
+        end
+        table.clear(oW)
+    end
+    wS = on and true or false
+end
+
+task.spawn(function()
+    while task.wait(0.35) do
+        local on = getgenv().Water
+        if on ~= wS then
+            setWalkOnWater(on)
+        elseif on then
+            local ocean = workspace:FindFirstChild("Ocean")
+            if ocean then
+                for _, waterPart in ipairs(ocean:GetChildren()) do
+                    if waterPart.Name == "Water" and waterPart:IsA("BasePart") and not waterPart.CanCollide then
+                        if oW[waterPart] == nil then oW[waterPart] = false end
+                        waterPart.CanCollide = true
+                    end
+                end
+            end
+        end
+    end
+end)
+
+local Lighting = game:GetService("Lighting")
+local lightBackup = nil
+function applyLighting()
+    pcall(function()
+        if not lightBackup then
+            lightBackup = {
+                Brightness = Lighting.Brightness,
+                ClockTime = Lighting.ClockTime,
+                FogEnd = Lighting.FogEnd,
+                FogStart = Lighting.FogStart,
+                GlobalShadows = Lighting.GlobalShadows,
+                Ambient = Lighting.Ambient,
+            }
+        end
+        if getgenv().FullBright then
+            Lighting.Brightness = 2.5
+            Lighting.ClockTime = 14
+            Lighting.GlobalShadows = false
+            Lighting.Ambient = Color3.fromRGB(180, 180, 180)
+        else
+            if lightBackup then
+                Lighting.Brightness = lightBackup.Brightness
+                Lighting.ClockTime = lightBackup.ClockTime
+                Lighting.GlobalShadows = lightBackup.GlobalShadows
+                Lighting.Ambient = lightBackup.Ambient
+            end
+        end
+        if getgenv().NoFog then
+            Lighting.FogEnd = 100000
+            Lighting.FogStart = 0
+        else
+            if lightBackup then
+                Lighting.FogEnd = lightBackup.FogEnd
+                Lighting.FogStart = lightBackup.FogStart
+            end
+        end
+    end)
+end
+
+task.spawn(function()
+    while task.wait(0.4) do
+        if not getgenv().InstantInteract then continue end
+        pcall(function()
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if d:IsA("ProximityPrompt") then
+                    d.HoldDuration = 0
+                end
+            end
+        end)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(1) do
+        if not getgenv().AutoTPPos or getgenv().AdminIn then continue end
+        local s = getgenv().SavedPos
+        if type(s) ~= "string" or s == "" then continue end
+        local x, y, z = s:match("([^,]+),([^,]+),([^,]+)")
+        x, y, z = tonumber(x), tonumber(y), tonumber(z)
+        if not x then continue end
+        local c = me.Character
+        local hrp = c and c:FindFirstChild("HumanoidRootPart")
+        if hrp and (hrp.Position - Vector3.new(x, y, z)).Magnitude > 8 then
+            hrp.CFrame = CFrame.new(x, y, z)
+        end
+    end
+end)
+
+
+-- ESP cards (Taoist / Maoshan)
+
+-- ESP Taoist / Maoshan (card + world highlight)
+local TAOIST_IMG = "rbxassetid://131670184845105"
+local MAOSHAN_IMG = "rbxassetid://80764900657638"
+
+pcall(function()
+    for _, g in ipairs({ game:GetService("CoreGui"), me:FindFirstChild("PlayerGui") }) do
+        if g and g:FindFirstChild("BeoHubESPCards") then
+            g.BeoHubESPCards:Destroy()
+        end
+    end
+    if gethui then
+        local h = gethui()
+        if h and h:FindFirstChild("BeoHubESPCards") then
+            h.BeoHubESPCards:Destroy()
+        end
+    end
+end)
+
+local espGui = Instance.new("ScreenGui")
+espGui.Name = "BeoHubESPCards"
+espGui.ResetOnSpawn = false
+espGui.IgnoreGuiInset = true
+espGui.DisplayOrder = 60
+espGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function()
+    if gethui then espGui.Parent = gethui() end
+end)
+if not espGui.Parent then
+    pcall(function() espGui.Parent = game:GetService("CoreGui") end)
+end
+if not espGui.Parent then
+    espGui.Parent = me:WaitForChild("PlayerGui")
+end
+
+local cardHolder = Instance.new("Frame")
+cardHolder.Size = UDim2.fromOffset(280, 160)
+cardHolder.Position = UDim2.new(1, -296, 0, 14)
+cardHolder.BackgroundTransparency = 1
+cardHolder.Parent = espGui
+
+local holderLay = Instance.new("UIListLayout")
+holderLay.Padding = UDim.new(0, 8)
+holderLay.SortOrder = Enum.SortOrder.LayoutOrder
+holderLay.HorizontalAlignment = Enum.HorizontalAlignment.Right
+holderLay.Parent = cardHolder
+
+local function mkCard(name, imgId, color, order)
+    local f = Instance.new("Frame")
+    f.Size = UDim2.fromOffset(270, 70)
+    f.BackgroundColor3 = Color3.fromRGB(16, 18, 28)
+    f.BackgroundTransparency = 0.08
+    f.BorderSizePixel = 0
+    f.Visible = false
+    f.LayoutOrder = order
+    f.Parent = cardHolder
+    Instance.new("UICorner", f).CornerRadius = UDim.new(0, 12)
+
+    local st = Instance.new("UIStroke")
+    st.Color = color
+    st.Thickness = 1.6
+    st.Transparency = 0.15
+    st.Parent = f
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(0, 3, 1, 0)
+    bar.BackgroundColor3 = color
+    bar.BorderSizePixel = 0
+    bar.Parent = f
+
+    local ib = Instance.new("Frame")
+    ib.Size = UDim2.fromOffset(48, 48)
+    ib.Position = UDim2.new(0, 12, 0.5, -24)
+    ib.BackgroundColor3 = Color3.fromRGB(28, 30, 48)
+    ib.BorderSizePixel = 0
+    ib.Parent = f
+    Instance.new("UICorner", ib).CornerRadius = UDim.new(0, 10)
+
+    local ring = Instance.new("UIStroke")
+    ring.Color = color
+    ring.Thickness = 1.2
+    ring.Transparency = 0.35
+    ring.Parent = ib
+
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.new(1, -6, 1, -6)
+    img.Position = UDim2.fromOffset(3, 3)
+    img.BackgroundTransparency = 1
+    img.Image = imgId
+    img.ScaleType = Enum.ScaleType.Fit
+    img.Parent = ib
+
+    local nl = Instance.new("TextLabel")
+    nl.Size = UDim2.fromOffset(130, 22)
+    nl.Position = UDim2.fromOffset(70, 12)
+    nl.BackgroundTransparency = 1
+    nl.Text = name
+    nl.TextColor3 = color
+    nl.Font = Enum.Font.GothamBold
+    nl.TextSize = 14
+    nl.TextXAlignment = Enum.TextXAlignment.Left
+    nl.TextTruncate = Enum.TextTruncate.AtEnd
+    nl.Parent = f
+
+    local dl = Instance.new("TextLabel")
+    dl.Size = UDim2.fromOffset(130, 18)
+    dl.Position = UDim2.fromOffset(70, 36)
+    dl.BackgroundTransparency = 1
+    dl.Text = "searching..."
+    dl.TextColor3 = Color3.fromRGB(150, 220, 255)
+    dl.Font = Enum.Font.Gotham
+    dl.TextSize = 12
+    dl.TextXAlignment = Enum.TextXAlignment.Left
+    dl.Parent = f
+
+    local tp = Instance.new("TextButton")
+    tp.Size = UDim2.fromOffset(68, 30)
+    tp.Position = UDim2.new(1, -80, 0.5, -15)
+    tp.BackgroundColor3 = color
+    tp.Text = "TP"
+    tp.TextColor3 = Color3.fromRGB(255, 255, 255)
+    tp.Font = Enum.Font.GothamBold
+    tp.TextSize = 12
+    tp.BorderSizePixel = 0
+    tp.AutoButtonColor = false
+    tp.Parent = f
+    Instance.new("UICorner", tp).CornerRadius = UDim.new(0, 8)
+
+    return { f = f, n = nl, d = dl, b = tp, st = st, color = color }
+end
+
+local cards = {
+    T = mkCard("Taoist", TAOIST_IMG, Color3.fromRGB(255, 160, 40), 1),
+    M = mkCard("Maoshan", MAOSHAN_IMG, Color3.fromRGB(170, 90, 255), 2),
+}
+
+local tgt = {}
+local worldMarks = { T = nil, M = nil } -- highlight + billboard on npc
+
+local function clearMark(k)
+    local m = worldMarks[k]
+    if not m then return end
+    pcall(function() if m.hl then m.hl:Destroy() end end)
+    pcall(function() if m.bb then m.bb:Destroy() end end)
+    worldMarks[k] = nil
+end
+
+local function markNpc(k, model, part, color)
+    clearMark(k)
+    if not model or not part then return end
+    local hl = Instance.new("Highlight")
+    hl.Adornee = model
+    hl.FillColor = color
+    hl.OutlineColor = color
+    hl.FillTransparency = 0.65
+    hl.OutlineTransparency = 0.1
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Parent = model
+
+    local bb = Instance.new("BillboardGui")
+    bb.Size = UDim2.fromOffset(120, 28)
+    bb.StudsOffset = Vector3.new(0, 3.2, 0)
+    bb.AlwaysOnTop = true
+    bb.Adornee = part
+    bb.Parent = model
+
+    local tx = Instance.new("TextLabel")
+    tx.Size = UDim2.new(1, 0, 1, 0)
+    tx.BackgroundTransparency = 1
+    tx.Text = model.Name
+    tx.TextColor3 = color
+    tx.TextStrokeTransparency = 0.4
+    tx.Font = Enum.Font.GothamBold
+    tx.TextSize = 13
+    tx.Parent = bb
+
+    worldMarks[k] = { hl = hl, bb = bb, model = model }
+end
+
+for k, c in pairs(cards) do
+    c.b.MouseButton1Click:Connect(function()
+        pcall(function()
+            local p = tgt[k]
+            local hrp = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+            if p and p.Parent and hrp then
+                hrp.CFrame = p.CFrame + Vector3.new(0, 3, 0)
+                beoNotify("ESP", "TP " .. (k == "T" and "Taoist" or "Maoshan"), 2)
+            else
+                beoNotify("ESP", "No target", 2)
+            end
+        end)
+    end)
+end
+
+local function isNpcModel(o)
+    if not o:IsA("Model") then return false end
+    if o == me.Character then return false end
+    if plrs:GetPlayerFromCharacter(o) then return false end
+    local hm = o:FindFirstChildOfClass("Humanoid")
+    if not hm or hm.Health <= 0 then return false end
+    return true
+end
+
+local function getRoot(o)
+    return o:FindFirstChild("HumanoidRootPart")
+        or o.PrimaryPart
+        or o:FindFirstChild("Torso")
+        or o:FindFirstChild("UpperTorso")
+        or o:FindFirstChildWhichIsA("BasePart")
+end
+
+local function matchKind(name, wT, wM)
+    local n = string.lower(name or "")
+    if wT and (n:find("taoist", 1, true) or n:find("daoist", 1, true)) then
+        return "T"
+    end
+    if wM and (n:find("maoshan", 1, true) or n:find("mao shan", 1, true) or n:find("mao_shan", 1, true)) then
+        return "M"
+    end
+    return nil
+end
+
+local function scanNpc(wT, wM)
+    local res = {}
+    local myPos = nil
+    local hrp = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+    if hrp then myPos = hrp.Position end
+
+    local function consider(o)
+        if not isNpcModel(o) then return end
+        local k = matchKind(o.Name, wT, wM)
+        if not k then return end
+        local p = getRoot(o)
+        if not p then return end
+        local dist = myPos and (myPos - p.Position).Magnitude or 1e9
+        if not res[k] or dist < res[k].dist then
+            res[k] = { m = o, p = p, dist = dist }
+        end
+    end
+
+    for _, o in ipairs(workspace:GetDescendants()) do
+        consider(o)
+    end
+    return res
+end
+
+local function setCard(k, r)
+    local c = cards[k]
+    if not c then return end
+    tgt[k] = r and r.p or nil
+    c.f.Visible = r ~= nil
+    if not r then
+        c.d.Text = "searching..."
+        clearMark(k)
+        return
+    end
+    c.n.Text = r.m.Name
+    if r.dist and r.dist < 1e8 then
+        c.d.Text = math.floor(r.dist) .. " studs"
+    else
+        c.d.Text = "Found"
+    end
+    -- only re-mark if model changed
+    local cur = worldMarks[k]
+    if not cur or cur.model ~= r.m then
+        markNpc(k, r.m, r.p, c.color)
+    end
+end
+
+local function clrE()
+    for k in pairs(cards) do
+        setCard(k, nil)
+    end
+end
+
+local lastEspNotify = { T = 0, M = 0 }
+local seenModels = { T = nil, M = nil }
+
+task.spawn(function()
+    while task.wait(0.4) do
+        local wT, wM, wP = getgenv().ESP_T, getgenv().ESP_M, getgenv().ESP_P
+        local r = {}
+        if wT or wM then
+            r = scanNpc(wT, wM)
+        end
+
+        if wT then setCard("T", r.T) else setCard("T", nil) end
+        if wM then setCard("M", r.M) else setCard("M", nil) end
+
+        local now = os.clock()
+        if wT and r.T and seenModels.T ~= r.T.m and now - (lastEspNotify.T or 0) > 10 then
+            seenModels.T = r.T.m
+            lastEspNotify.T = now
+            beoNotify("Taoist", r.T.m.Name .. " · " .. math.floor(r.T.dist or 0) .. " studs", 2)
+        end
+        if wM and r.M and seenModels.M ~= r.M.m and now - (lastEspNotify.M or 0) > 10 then
+            seenModels.M = r.M.m
+            lastEspNotify.M = now
+            beoNotify("Maoshan", r.M.m.Name .. " · " .. math.floor(r.M.dist or 0) .. " studs", 2)
+        end
+        if not wT then seenModels.T = nil end
+        if not wM then seenModels.M = nil end
+
+        if wP then
+            for _, p in ipairs(plrs:GetPlayers()) do
+                if p ~= me and p.Character and not getgenv().ESPPlayerList[p] then
+                    local h = p.Character:FindFirstChild("HumanoidRootPart")
+                    local head = p.Character:FindFirstChild("Head")
+                    if h then
+                        local hl = Instance.new("Highlight")
+                        hl.Adornee = p.Character
+                        hl.FillTransparency = 1
+                        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        hl.Parent = p.Character
+
+                        local bb = Instance.new("BillboardGui")
+                        bb.Size = UDim2.fromOffset(140, 32)
+                        bb.StudsOffset = Vector3.new(0, 2.5, 0)
+                        bb.AlwaysOnTop = true
+                        bb.Adornee = head or h
+                        bb.Parent = p.Character
+
+                        local tx = Instance.new("TextLabel")
+                        tx.Size = UDim2.new(1, 0, 1, 0)
+                        tx.BackgroundTransparency = 1
+                        tx.Text = p.DisplayName
+                        tx.TextColor3 = Color3.fromRGB(255, 255, 255)
+                        tx.TextStrokeTransparency = 0.4
+                        tx.Font = Enum.Font.GothamBold
+                        tx.TextSize = 12
+                        tx.Parent = bb
+
+                        getgenv().ESPPlayerList[p] = { hl = hl, bill = bb }
+                    end
+                end
+            end
+            for p, d in pairs(getgenv().ESPPlayerList) do
+                if not p.Parent or not p.Character then
+                    pcall(function() if d.hl then d.hl:Destroy() end end)
+                    pcall(function() if d.bill then d.bill:Destroy() end end)
+                    getgenv().ESPPlayerList[p] = nil
+                end
+            end
+        else
+            for p, d in pairs(getgenv().ESPPlayerList) do
+                pcall(function() if d.hl then d.hl:Destroy() end end)
+                pcall(function() if d.bill then d.bill:Destroy() end end)
+                getgenv().ESPPlayerList[p] = nil
+            end
+        end
+    end
+end)
+
+
+local vu = game:GetService("VirtualUser")
+me.Idled:Connect(function()
+    if not getgenv().AntiAFK then return end
+    pcall(function()
+        vu:CaptureController()
+        vu:ClickButton2(Vector2.new())
+    end)
+end)
+task.spawn(function()
+    while task.wait(45) do
+        if getgenv().AntiAFK and not getgenv().AdminIn then
+            pcall(function()
+                vu:CaptureController()
+                vu:ClickButton2(Vector2.new())
+            end)
+            pcall(function()
+                local afk = nil
+                local data = rep:FindFirstChild("Data")
+                local pd = data and data:FindFirstChild(tostring(me.UserId))
+                afk = pd and pd:FindFirstChild("AFK")
+                if afk and afk.Value == true and evs:FindFirstChild("AFK") then
+                    evs.AFK:FireServer()
+                end
+            end)
+        end
+    end
+end)
+local DataFolder = rep:FindFirstChild("Data")
+local InfoFolder = rep:FindFirstChild("Info")
+local function getPlayerData()
+    return DataFolder and DataFolder:FindFirstChild(tostring(me.UserId))
+end
+
+local lastDailyQuestClock, lastDailyRewardClock = 0, 0
+local function stepAutoClaimDailyQuest()
+    if not getgenv().AutoClaimDaily or getgenv().AdminIn then return end
+    local now = os.clock()
+    if now - lastDailyQuestClock < 2 then return end
+    lastDailyQuestClock = now
+    pcall(function()
+        local pData = getPlayerData()
+        local questFolder = pData and pData:FindFirstChild("Quest")
+        local dailyFolder = questFolder and questFolder:FindFirstChild("Daily")
+        if not dailyFolder then return end
+        local questInfoTable = nil
+        local questInfoMod = InfoFolder and InfoFolder:FindFirstChild("Quest")
+        if questInfoMod then pcall(function() questInfoTable = require(questInfoMod) end) end
+        local claimEv = evs:FindFirstChild("ClaimQuest")
+        if not claimEv then return end
+        for _, dailyEntry in ipairs(dailyFolder:GetChildren()) do
+            local claimVal = dailyEntry:FindFirstChild("Claim")
+            local progVal = dailyEntry:FindFirstChild("Progression")
+            local questTypeVal = dailyEntry:FindFirstChild("QuestType")
+            if claimVal and progVal and questTypeVal and claimVal.Value == false and questTypeVal.Value ~= "" then
+                local reqAmount = nil
+                if questInfoTable and questInfoTable.Daily and tonumber(dailyEntry.Name) then
+                    local dailyDef = questInfoTable.Daily[tonumber(dailyEntry.Name)]
+                    if dailyDef and dailyDef[2] then reqAmount = dailyDef[2] end
+                end
+                if reqAmount then
+                    local curProg = progVal.Value
+                    if questTypeVal.Value == "PlayTime" then
+                        if math.floor(curProg / 60) >= math.floor(reqAmount / 60) then
+                            claimEv:FireServer(dailyEntry.Name)
+                        end
+                    else
+                        if curProg >= reqAmount then
+                            claimEv:FireServer(dailyEntry.Name)
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function stepAutoClaimDailyReward()
+    if not getgenv().AutoDailyReward or getgenv().AdminIn then return end
+    local now = os.clock()
+    if now - lastDailyRewardClock < 5 then return end
+    lastDailyRewardClock = now
+    pcall(function()
+        local pData = getPlayerData()
+        local dailyRewardFolder = pData and pData:FindFirstChild("DailyReward")
+        if not dailyRewardFolder then return end
+        local dayCycleVal = dailyRewardFolder:FindFirstChild("DayCycle")
+        local dayCycleStr = dayCycleVal and dayCycleVal.Value
+        if not dayCycleStr or dayCycleStr == "" then return end
+        local currentDayIndex = math.floor(workspace:GetServerTimeNow() / 86400)
+        local lastClaimedDay = tonumber(dayCycleStr)
+        if lastClaimedDay and lastClaimedDay >= currentDayIndex then return end
+        local dailyRewardEvent = evs:FindFirstChild("DailyReward")
+        if not dailyRewardEvent then return end
+        for dayNum = 1, 7 do
+            local dayVal = dailyRewardFolder:FindFirstChild(tostring(dayNum))
+            if dayVal and dayVal.Value == false then
+                local ok = dayNum == 1
+                if not ok then
+                    local prev = dailyRewardFolder:FindFirstChild(tostring(dayNum - 1))
+                    ok = prev and prev.Value == true
+                end
+                if ok then
+                    dailyRewardEvent:FireServer(dayNum)
+                    break
+                end
+            end
+        end
+    end)
+end
+
+local ChooseDialogueOption = evs:FindFirstChild("ChooseDialogueOption")
+local lastTicketAction = 0
+local TICKET_CD = 2.5
+local ticketCooldownUntil = 0
+local lastCooldownMsg = ""
+local isTicketLimitReached = false
+
+-- EquipBait của game rất có thể là TOGGLE: gọi lại = tháo bait.
+-- Rule: chỉ FireServer khi CHẮC chắn chưa equip Basic; sau khi gửi 1 lần thì khóa.
+
+local EquipBaitEvent = evs:FindFirstChild("EquipBait")
+local lastEquipBaitClock = 0
+local lastBuyBasicClock = 0
+local BASIC_BAIT_NAME = "Basic Bait"
+local equipLocked = false -- đã gửi equip thành công / đang Basic → không gửi nữa
+local equipLockUntil = 0
+
+local function cleanBaitName(s)
+    return tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function getPlayerData()
+    local data = rep:FindFirstChild("Data")
+    return data and data:FindFirstChild(tostring(me.UserId))
+end
+
+local function getBaitItemCount(inst)
+    if not inst then return 0 end
+    local n = 0
+    pcall(function()
+        if inst:IsA("NumberValue") or inst:IsA("IntValue") then
+            n = tonumber(inst.Value) or 0
+        else
+            local q = inst:FindFirstChild("Quantity") or inst:FindFirstChild("Amount") or inst:FindFirstChild("Count")
+            if q and q:IsA("ValueBase") then
+                n = tonumber(q.Value) or 0
+            else
+                n = 1
+            end
+        end
+    end)
+    return math.max(0, n)
+end
+
+local function getBasicBaitCount()
+    local pData = getPlayerData()
+    if not pData then return 0 end
+    local total = 0
+    local function scan(folder)
+        if not folder then return end
+        for _, child in ipairs(folder:GetChildren()) do
+            local n = cleanBaitName(child.Name):lower()
+            if n == "basic bait" then
+                total = total + getBaitItemCount(child)
+            end
+        end
+    end
+    scan(pData:FindFirstChild("Bait"))
+    scan(pData:FindFirstChild("Inventory"))
+    return total
+end
+
+local function getEquippedBaitQuantity()
+    local equippedQty = -1
+    pcall(function()
+        local mainGui = me:FindFirstChild("PlayerGui") and me.PlayerGui:FindFirstChild("MainGui")
+        local hotbarList = mainGui
+            and mainGui:FindFirstChild("Main")
+            and mainGui.Main:FindFirstChild("Hotbar")
+            and mainGui.Main.Hotbar:FindFirstChild("List")
+        local slot2Frame = hotbarList and hotbarList:FindFirstChild("2")
+        if slot2Frame then
+            local qtyLabel = slot2Frame:FindFirstChild("Quantity")
+                or (slot2Frame:FindFirstChild("Quantity_BG") and slot2Frame.Quantity_BG:FindFirstChild("Quantity"))
+                or (slot2Frame:FindFirstChild("Detail") and slot2Frame.Detail:FindFirstChild("Quantity"))
+                or (slot2Frame:FindFirstChild("Inner") and slot2Frame.Inner:FindFirstChild("Quantity"))
+            if qtyLabel and qtyLabel:IsA("TextLabel") then
+                if not qtyLabel.Visible or qtyLabel.Text == "" then
+                    equippedQty = 0
+                else
+                    equippedQty = tonumber(string.match(qtyLabel.Text, "%d+")) or 0
+                end
+            end
+        end
+    end)
+    if equippedQty == -1 then
+        local pData = getPlayerData()
+        pcall(function()
+            local slot2 = pData and pData:FindFirstChild("Hotbar") and pData.Hotbar:FindFirstChild("2")
+            if slot2 then
+                local q = slot2:FindFirstChild("Quantity")
+                if q and q:IsA("ValueBase") then
+                    equippedQty = tonumber(q.Value) or 0
+                end
+            end
+        end)
+    end
+    return math.max(0, equippedQty)
+end
+
+local function getEquippedBaitName()
+    local equippedName = nil
+    local pData = getPlayerData()
+    pcall(function()
+        if pData then
+            local slot2 = pData:FindFirstChild("Hotbar") and pData.Hotbar:FindFirstChild("2")
+            if slot2 then
+                local vn = slot2:FindFirstChild("ValueName")
+                local q = slot2:FindFirstChild("Quantity")
+                local qty = q and tonumber(q.Value) or 0
+                if vn and tostring(vn.Value) ~= "" and qty > 0 then
+                    equippedName = cleanBaitName(vn.Value)
+                end
+            end
+            if not equippedName then
+                local eq = pData:FindFirstChild("EquippedBait") or pData:FindFirstChild("CurrentBait")
+                if eq and eq:IsA("StringValue") and eq.Value ~= "" then
+                    equippedName = cleanBaitName(eq.Value)
+                end
+            end
+            if not equippedName then
+                local attr = pData:GetAttribute("EquippedBait") or pData:GetAttribute("Bait")
+                if attr and tostring(attr) ~= "" then
+                    equippedName = cleanBaitName(tostring(attr))
+                end
+            end
+        end
+    end)
+    return equippedName
+end
+
+local function isBasicEquippedNow()
+    if equipLocked and os.clock() < equipLockUntil then
+        return true
+    end
+    local name = getEquippedBaitName()
+    local qty = getEquippedBaitQuantity()
+    if name and name:lower() == "basic bait" and qty > 0 then
+        equipLocked = true
+        equipLockUntil = os.clock() + 60
+        return true
+    end
+    -- nếu đọc được bait KHÁC rõ ràng → mở khóa để equip lại
+    if name and name:lower() ~= "basic bait" and qty > 0 then
+        equipLocked = false
+        return false
+    end
+    if qty == 0 and name == nil then
+        -- không chắc: nếu đang lock thì coi như vẫn ok
+        return equipLocked
+    end
+    return equipLocked
+end
+
+local function fireEquipBaitOnce()
+    local remote = EquipBaitEvent or evs:FindFirstChild("EquipBait")
+    if not remote then return false end
+    pcall(function()
+        if remote:IsA("RemoteFunction") then
+            remote:InvokeServer(BASIC_BAIT_NAME)
+        else
+            remote:FireServer(BASIC_BAIT_NAME)
+        end
+    end)
+    return true
+end
+
+-- CHỈ gọi remote khi chưa basic; SAU KHI gọi → lock, KHÔNG recheck Fire lần 2
+function StepAutoEquipBasicBait(forceNotify)
+    if not getgenv().AutoEquipBasicBait and not forceNotify then
+        return
+    end
+
+    -- đã lock / đã basic → tuyệt đối không gửi (tránh toggle tháo)
+    if not forceNotify and isBasicEquippedNow() then
+        return
+    end
+
+    local now = os.clock()
+    if not forceNotify and (now - lastEquipBaitClock) < 5 then
+        return
+    end
+
+    if getBasicBaitCount() <= 0 then
+        return
+    end
+
+    -- force từ nút UI: cho phép 1 lần, vẫn lock sau đó
+    lastEquipBaitClock = now
+    if fireEquipBaitOnce() then
+        equipLocked = true
+        equipLockUntil = now + 60 -- 60s không đụng remote equip
+        -- KHÔNG task.delay re-fire (đó là nguyên nhân toggle tháo)
+    end
+end
+
+function DoBuyBasicBait(amount)
+    amount = math.max(1, math.floor(tonumber(amount) or 100))
+    local now = os.clock()
+    if now - lastBuyBasicClock < 8 then return end
+    lastBuyBasicClock = now
+    local r = evs:FindFirstChild("BuyBait") or evs:FindFirstChild("PurchaseBait") or evs:FindFirstChild("BuyItem")
+    if r then
+        pcall(function()
+            if r:IsA("RemoteFunction") then
+                r:InvokeServer(BASIC_BAIT_NAME, amount)
+            else
+                r:FireServer(BASIC_BAIT_NAME, amount)
+            end
+        end)
+    elseif evs:FindFirstChild("CraftBait") then
+        pcall(function()
+            evs.CraftBait:FireServer(BASIC_BAIT_NAME, amount)
+        end)
+    end
+end
+
+me.CharacterAdded:Connect(function()
+    lastEquipBaitClock = 0
+    equipLocked = false
+    equipLockUntil = 0
+end)
+
+-- Loop chậm: 2s/lần. Hầu hết thời gian chỉ check rồi return, không FireServer
+task.spawn(function()
+    while task.wait(2) do
+        if getgenv().AdminIn then
+            -- skip
+        elseif getgenv().AutoEquipBasicBait then
+            -- chỉ step khi CHƯA lock
+            if not equipLocked or os.clock() >= equipLockUntil then
+                if not isBasicEquippedNow() then
+                    pcall(StepAutoEquipBasicBait)
+                end
+            end
+            local minAmt = math.max(1, tonumber(getgenv().MinBasicBait) or 100)
+            if getBasicBaitCount() < minAmt then
+                DoBuyBasicBait(math.max(100, minAmt))
+            end
+        end
+    end
+end)
+
+local function HideTicketDialogueUI()
+    pcall(function()
+        local mg = me.PlayerGui:FindFirstChild("MainGui")
+        local menu = mg and mg:FindFirstChild("Menu")
+        local dialogue = menu and menu:FindFirstChild("Dialogue")
+        if dialogue and dialogue.Visible then
+            local titleObj = dialogue:FindFirstChild("Name", true) or dialogue:FindFirstChild("Title", true)
+            local speaker = titleObj and tostring(titleObj.Text) or ""
+            if speaker == "" or speaker:find("Ticket", 1, true) or speaker:find("Giver", 1, true) then
+                dialogue.Visible = false
+            end
+        end
+    end)
+end
+
+local function GetTicketGiverObject()
+    local npc = workspace:FindFirstChild("NPC")
+    local func = npc and npc:FindFirstChild("Function")
+    return func and func:FindFirstChild("Ticket Quest Giver")
+end
+
+local function GetActiveTicketQuest()
+    local pData = getPlayerData()
+    if not pData then return nil end
+    local questFolder = pData:FindFirstChild("Quest")
+    local mainQ = questFolder and (questFolder:FindFirstChild("Main") or questFolder)
+    if not mainQ then return nil end
+    for _, n in ipairs({ "Hard Ticket Quest", "Easy Ticket Quest", "Ticket Quest" }) do
+        local o = mainQ:FindFirstChild(n)
+        if o then return o end
+    end
+    for _, child in ipairs(mainQ:GetChildren()) do
+        if child:IsA("Folder") and child.Name:find("Ticket") then
+            return child
+        end
+    end
+    return nil
+end
+
+local function IsTicketQuestCompleted(questObj)
+    if not questObj then return false end
+    local hasNum = false
+    for _, progVal in ipairs(questObj:GetChildren()) do
+        if progVal:IsA("NumberValue") then
+            hasNum = true
+            local goal
+            local objFolder = questObj:FindFirstChild("Objective")
+            local s = objFolder and objFolder:FindFirstChild(progVal.Name)
+            if s and s:IsA("StringValue") then
+                local parts = string.split(s.Value, ",")
+                goal = tonumber(parts[2])
+            end
+            local maxV = progVal:FindFirstChild("Max")
+            if not goal and maxV then goal = maxV.Value end
+            if not goal then
+                local attr = progVal:GetAttribute("Max")
+                if type(attr) == "number" then goal = attr end
+            end
+            if goal and progVal.Value < goal then
+                return false
+            end
+        end
+    end
+    return hasNum
+end
+
+local function GetTicketQuestStatus()
+    local q = GetActiveTicketQuest()
+    if not q then return "none" end
+    if IsTicketQuestCompleted(q) then return "completed" end
+    return "in_progress"
+end
+
+local function isDailyTicketLimitText(msg)
+    if not msg or msg == "" then return false end
+    local m = string.lower(msg)
+    return m:find("daily limit", 1, true) and (m:find("20", 1, true) or m:find("come back tomorrow", 1, true))
+end
+
+-- "another quest in 20:00" / "15m" / "30s"
+local function parseQuestCooldownSeconds(msgText)
+    if not msgText or msgText == "" then return nil end
+    local lowerMsg = string.lower(msgText)
+    if not (string.find(lowerMsg, "another quest in", 1, true)
+        or string.find(lowerMsg, "take another quest in", 1, true)
+        or string.find(lowerMsg, "wait", 1, true) and string.find(lowerMsg, "quest", 1, true)) then
+        return nil
+    end
+    local minsStr, secsStr = string.match(lowerMsg, "(%d+)%s*:%s*(%d+)")
+    if minsStr and secsStr then
+        return (tonumber(minsStr) or 0) * 60 + (tonumber(secsStr) or 0)
+    end
+    local minMatch = string.match(lowerMsg, "(%d+)%s*m")
+    local secMatch = string.match(lowerMsg, "(%d+)%s*s")
+    if minMatch or secMatch then
+        return (tonumber(minMatch) or 0) * 60 + (tonumber(secMatch) or 0)
+    end
+    return nil
+end
+
+local function inspectTicketMessage(msgText)
+    if not getgenv().AutoTicketQuest or not msgText or msgText == "" or isTicketLimitReached then return end
+    if #msgText > 300 then return end
+    if isDailyTicketLimitText(msgText) then
+        isTicketLimitReached = true
+        getgenv().AutoTicketQuest = false
+        beoNotify("Ticket", "Daily limit reached", 4)
+        return
+    end
+    if msgText == lastCooldownMsg then return end
+    local sec = parseQuestCooldownSeconds(msgText)
+    if sec and sec > 0 and sec <= 3600 then
+        lastCooldownMsg = msgText
+        ticketCooldownUntil = os.clock() + sec
+        beoNotify("Ticket CD", string.format("Wait %dm %ds", math.floor(sec / 60), sec % 60), 3)
+    end
+end
+
+-- hook UI text for cooldown / limit
+pcall(function()
+    local pg = me:FindFirstChild("PlayerGui")
+    if not pg then return end
+    local function hookLabel(lab)
+        if not lab:IsA("TextLabel") and not lab:IsA("TextButton") then return end
+        inspectTicketMessage(lab.Text)
+        lab:GetPropertyChangedSignal("Text"):Connect(function()
+            inspectTicketMessage(lab.Text)
+        end)
+    end
+    for _, d in ipairs(pg:GetDescendants()) do
+        hookLabel(d)
+    end
+    pg.DescendantAdded:Connect(function(obj)
+        task.defer(hookLabel, obj)
+    end)
+end)
+
+local function requestTicketDialogue(giver)
+    if not ChooseDialogueOption or not giver then return end
+    pcall(function()
+        ChooseDialogueOption:FireServer("Ticket Quest Giver", 1, "Quest", { giver })
+    end)
+    HideTicketDialogueUI()
+end
+
+local function acceptTicketQuest(giver)
+    if not ChooseDialogueOption or not giver then return end
+    local mode = getgenv().TicketQuestMode or "Hard"
+    local hard = mode ~= "Easy"
+    pcall(function()
+        ChooseDialogueOption:FireServer(
+            "Ticket Quest Giver",
+            hard and 2 or 1,
+            hard and "HardAcceptQuest" or "EasyAcceptQuest",
+            { giver, "Ticket Quest" }
+        )
+    end)
+    HideTicketDialogueUI()
+end
+
+local function stepSmartTicketQuest()
+    if not getgenv().AutoTicketQuest or getgenv().AdminIn or isTicketLimitReached then return end
+    if not ChooseDialogueOption then
+        ChooseDialogueOption = evs:FindFirstChild("ChooseDialogueOption")
+        if not ChooseDialogueOption then return end
+    end
+
+    local now = os.clock()
+    if now < ticketCooldownUntil then
+        return -- đang chờ 20p (hoặc số game báo)
+    end
+    if now - lastTicketAction < TICKET_CD then return end
+
+    -- limit text on open dialogue
+    pcall(function()
+        local mg = me.PlayerGui:FindFirstChild("MainGui")
+        local dialogue = mg and mg:FindFirstChild("Menu") and mg.Menu:FindFirstChild("Dialogue")
+        if dialogue and dialogue.Visible then
+            for _, lab in ipairs(dialogue:GetDescendants()) do
+                if lab:IsA("TextLabel") then
+                    inspectTicketMessage(lab.Text)
+                end
+            end
+        end
+    end)
+    if isTicketLimitReached then return end
+    if now < ticketCooldownUntil then return end
+
+    local status = GetTicketQuestStatus()
+    if status == "in_progress" then
+        return
+    end
+
+    local giver = GetTicketGiverObject()
+    if not giver then return end
+
+    requestTicketDialogue(giver)
+    task.wait(0.45)
+    acceptTicketQuest(giver)
+    lastTicketAction = os.clock()
+end
+
+
+local lastZengAction = 0
+local InfoFolderRef = rep:FindFirstChild("Info")
+
+local function GetZengNpc()
+    local npc = workspace:FindFirstChild("NPC")
+    local func = npc and npc:FindFirstChild("Function")
+    return func and func:FindFirstChild("Zeng Tianguo")
+end
+
+local function GetActiveZengQuest()
+    local pData = getPlayerData()
+    if not pData then return nil end
+    local questFolder = pData:FindFirstChild("Quest")
+    local mainQ = questFolder and (questFolder:FindFirstChild("Main") or questFolder)
+    if not mainQ then return nil end
+    for _, n in ipairs({ "Zeng Tianguo Quest", "Zeng Tianguo" }) do
+        local o = mainQ:FindFirstChild(n)
+        if o then return o end
+    end
+    for _, child in ipairs(mainQ:GetChildren()) do
+        local ln = string.lower(child.Name)
+        if string.find(ln, "zeng", 1, true) then
+            return child
+        end
+    end
+    return nil
+end
+
+local function IsZengQuestCompleted(questObj)
+    if not questObj then return false end
+    local hasNum = false
+    for _, progVal in ipairs(questObj:GetChildren()) do
+        if progVal:IsA("NumberValue") or progVal:IsA("IntValue") then
+            hasNum = true
+            local goal
+            local maxV = progVal:FindFirstChild("Max")
+            if maxV then goal = tonumber(maxV.Value) end
+            if not goal then
+                local attr = progVal:GetAttribute("Max")
+                if type(attr) == "number" then goal = attr end
+            end
+            if goal and progVal.Value < goal then
+                return false
+            end
+        end
+    end
+    return hasNum
+end
+
+local function isSkill100ZengQuest(questObj)
+    -- UI text first
+    pcall(function()
+        local mainGui = me:FindFirstChild("PlayerGui") and me.PlayerGui:FindFirstChild("MainGui")
+        local menuGui = mainGui and mainGui:FindFirstChild("Menu")
+        local questGui = menuGui and menuGui:FindFirstChild("Quest")
+        local questSub = questGui and questGui:FindFirstChild("Menu")
+        local mainList = questSub and questSub:FindFirstChild("Main_Quest")
+        local entry = nil
+        if mainList then
+            entry = mainList:FindFirstChild(questObj and questObj.Name or "Zeng Tianguo Quest")
+                or mainList:FindFirstChild("Zeng Tianguo")
+                or mainList:FindFirstChild("Zeng Tianguo Quest")
+            if not entry then
+                for _, c in ipairs(mainList:GetChildren()) do
+                    if c:IsA("GuiObject") and c.Visible and c.Name ~= "Template" then
+                        local ln = string.lower(c.Name)
+                        if string.find(ln, "zeng", 1, true) then
+                            entry = c
+                            break
+                        end
+                    end
+                end
+            end
+        end
+        if entry then
+            for _, d in ipairs(entry:GetDescendants()) do
+                if d:IsA("TextLabel") and d.Visible then
+                    local t = string.lower(d.Text)
+                    if string.find(t, "use any skill", 1, true) or string.find(t, "skill for 100", 1, true) then
+                        getgenv()._zengIsSkill100 = true
+                        return
+                    end
+                end
+            end
+            getgenv()._zengIsSkill100 = false
+            return
+        end
+    end)
+    if getgenv()._zengIsSkill100 ~= nil then
+        local v = getgenv()._zengIsSkill100
+        getgenv()._zengIsSkill100 = nil
+        return v
+    end
+    -- module fallback
+    local info = InfoFolderRef or rep:FindFirstChild("Info")
+    local mainQuestInfo = info and info:FindFirstChild("MainQuest")
+    if mainQuestInfo and questObj then
+        local mod = mainQuestInfo:FindFirstChild(questObj.Name)
+            or mainQuestInfo:FindFirstChild("Zeng Tianguo")
+            or mainQuestInfo:FindFirstChild("Zeng Tianguo Quest")
+        if mod then
+            local ok, data = pcall(require, mod)
+            if ok and type(data) == "table" then
+                for _, entry in pairs(data) do
+                    if type(entry) == "table" then
+                        local joined = string.lower(table.concat(entry, " "))
+                        if string.find(joined, "use any skill", 1, true) or string.find(joined, "skill for 100", 1, true) then
+                            return true
+                        end
+                    elseif type(entry) == "string" then
+                        local t = string.lower(entry)
+                        if string.find(t, "use any skill", 1, true) or string.find(t, "skill for 100", 1, true) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function HideZengDialogueUI()
+    pcall(function()
+        local mg = me.PlayerGui:FindFirstChild("MainGui")
+        local menu = mg and mg:FindFirstChild("Menu")
+        local dialogue = menu and menu:FindFirstChild("Dialogue")
+        if dialogue and dialogue.Visible then
+            local titleObj = dialogue:FindFirstChild("Name", true) or dialogue:FindFirstChild("Title", true)
+            local speaker = titleObj and tostring(titleObj.Text) or ""
+            if speaker == "" or speaker:find("Zeng", 1, true) or speaker:find("Tianguo", 1, true) then
+                dialogue.Visible = false
+            end
+        end
+    end)
+end
+
+local function cancelZengQuest()
+    pcall(function()
+        local cancelRemote = evs:FindFirstChild("CancelQuest")
+        if cancelRemote then
+            cancelRemote:FireServer("Zeng Tianguo Quest")
+        end
+    end)
+    -- try UI cancel button
+    pcall(function()
+        local mainGui = me.PlayerGui:FindFirstChild("MainGui")
+        local menuGui = mainGui and mainGui:FindFirstChild("Menu")
+        local questGui = menuGui and menuGui:FindFirstChild("Quest")
+        local questSub = questGui and questGui:FindFirstChild("Menu")
+        local mainList = questSub and questSub:FindFirstChild("Main_Quest")
+        local nodes = {
+            mainList and mainList:FindFirstChild("Zeng Tianguo Quest"),
+            mainList and mainList:FindFirstChild("Zeng Tianguo"),
+        }
+        for _, node in ipairs(nodes) do
+            if node then
+                for _, btn in ipairs(node:GetDescendants()) do
+                    if btn:IsA("TextButton") or btn:IsA("ImageButton") then
+                        local bt = btn:IsA("TextButton") and string.lower(btn.Text or "") or ""
+                        local bn = string.lower(btn.Name)
+                        if string.find(bt, "cancel", 1, true) or string.find(bn, "cancel", 1, true) then
+                            if firesignal then
+                                pcall(firesignal, btn.MouseButton1Click)
+                            else
+                                pcall(function() btn:Activate() end)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+local function talkAndAcceptZeng(zengNpc)
+    if not ChooseDialogueOption then
+        ChooseDialogueOption = evs:FindFirstChild("ChooseDialogueOption")
+    end
+    if not ChooseDialogueOption or not zengNpc then return end
+    pcall(function()
+        ChooseDialogueOption:FireServer("Zeng Tianguo", 1, "Quest", { zengNpc })
+    end)
+    task.wait(0.3)
+    pcall(function()
+        ChooseDialogueOption:FireServer("Zeng Tianguo", 1, "AcceptQuest", { zengNpc, "Zeng Tianguo Quest" })
+    end)
+    HideZengDialogueUI()
+    lastZengAction = os.clock()
+end
+
+local function stepSmartZengQuest()
+    if getgenv().AdminIn then return end
+    if not (getgenv().AutoZengQuest or getgenv().AutoFilterZengQuest) then return end
+    local now = os.clock()
+    if now - lastZengAction < 3 then return end
+
+    local active = GetActiveZengQuest()
+    if active then
+        if getgenv().AutoFilterZengQuest and not isSkill100ZengQuest(active) then
+            cancelZengQuest()
+            lastZengAction = now
+            task.wait(0.35)
+            local npc = GetZengNpc()
+            if npc then talkAndAcceptZeng(npc) end
+            return
+        end
+        if getgenv().AutoZengQuest and IsZengQuestCompleted(active) then
+            local npc = GetZengNpc()
+            if npc then talkAndAcceptZeng(npc) end
+            return
+        end
+        return
+    end
+
+    if getgenv().AutoZengQuest or getgenv().AutoFilterZengQuest then
+        local npc = GetZengNpc()
+        if npc then talkAndAcceptZeng(npc) end
+    end
+end
+
+task.spawn(function()
+    while task.wait(1.2) do
+        if getgenv().AdminIn then continue end
+        stepAutoClaimDailyQuest()
+        stepAutoClaimDailyReward()
+        if getgenv().AutoTicketQuest then
+            pcall(stepSmartTicketQuest)
+        end
+        if getgenv().AutoZengQuest or getgenv().AutoFilterZengQuest then
+            pcall(stepSmartZengQuest)
+        end
+    end
+end)
+
+
+local lastMgHit = 0
+local lastRhythmLane = {}
+local rhythmKeyMap = { A = Enum.KeyCode.A, S = Enum.KeyCode.S, D = Enum.KeyCode.D }
+local lastBossStep = 0
+local BossCF = {
+    Enzo = CFrame.new(-114.81, 9.28, 1356.67),
+    Long = CFrame.new(-2873.62, 32.17, 1337.38),
+}
+
+local bossSet, secretSet = {}, {}
+local function loadBossSets()
+    bossSet, secretSet = {}, {}
+    local info = rep:FindFirstChild("Info")
+    if not info then print("[BeoHub v9.0] Boss DB: không thấy Info") return end
+    pcall(function()
+        local ar = info:FindFirstChild("FishingAreaRarity")
+        local data = ar and require(ar)
+        if type(data) == "table" and type(data["Secret Boss"]) == "table" then
+            for fn in pairs(data["Secret Boss"]) do
+                local n = string.lower(tostring(fn))
+                secretSet[n] = true
+                bossSet[n] = true
+            end
+        end
+    end)
+    pcall(function()
+        local inv = info:FindFirstChild("Inventory")
+        if not inv then return end
+        for _, md in ipairs(inv:GetChildren()) do
+            if md:IsA("ModuleScript") then
+                local ok, d = pcall(require, md)
+                if ok and type(d) == "table" then
+                    local n = string.lower(tostring(d.FishName or md.Name))
+                    if d.Boss == true or d.SpecialBoss == true or d.SecretBoss == true then bossSet[n] = true end
+                    if d.SecretBoss == true then secretSet[n] = true end
+                end
+            end
+        end
+    end)
+    local nb, ns = 0, 0
+    for _ in pairs(bossSet) do nb += 1 end
+    for _ in pairs(secretSet) do ns += 1 end
+    print("[BeoHub v9.0] Boss DB:", nb, "boss /", ns, "secret")
+end
+task.defer(loadBossSets)
+
+local function fishDbg(txt)
+    if not getgenv().FishDbg then return end
+    print("[FishFilter]", txt)
+    beoNotify("Fish Filter", txt, 3)
+end
+
+local mgEv = evs:FindFirstChild("FishingMinigame")
+if mgEv then
+    mgEv.OnClientEvent:Connect(function(p1, p2, p3)
+        local f = getgenv().FishFilter or "Off"
+        if f == "Off" and not getgenv().FishDbg then return end
+        if getgenv().AdminIn then return end
+        if type(p1) ~= "table" or type(p2) ~= "table" then return end
+        local name = tostring(p1.FishName or p1.Name or p1.fishName or "?")
+        local n = string.lower(name)
+        local secret = p1.SecretBoss == true or secretSet[n] == true
+        local boss = secret or p1.Boss == true or p1.SpecialBoss == true or bossSet[n] == true
+        local keep = (f == "All Boss" and boss) or (f == "Normal Boss" and boss and not secret) or (f == "Secret Boss" and secret)
+        local msg = name .. " | boss=" .. tostring(boss) .. " secret=" .. tostring(secret) .. " | " .. f .. (f == "Off" and "" or (keep and " -> GIU" or " -> BO"))
+        if boss then
+            fishDbg(msg)
+        elseif getgenv().FishDbg then
+            print("[FishFilter]", msg)
+        end
+        if f == "Off" or keep then return end
+        task.spawn(function()
+            local t0 = os.clock()
+            pcall(function() mgEv:FireServer(false, p3) end)
+            while os.clock() - t0 < 4 do
+                local c = me.Character
+                local hrp = c and c:FindFirstChild("HumanoidRootPart")
+                if not c or not c:GetAttribute("Fishing") then break end
+                if hrp and c:GetAttribute("Retractable") and evs:FindFirstChild("Fishing") then
+                    evs.Fishing:FireServer(hrp.CFrame)
+                end
+                task.wait(0.35)
+            end
+        end)
+    end)
+else
+    print("[FishFilter] không thấy event FishingMinigame")
+end
+
+local function clickGui(btn)
+    if not btn then return false end
+    local ok = false
+    pcall(function()
+        if firesignal then
+            firesignal(btn.MouseButton1Click)
+            ok = true
+        end
+    end)
+    pcall(function()
+        if getconnections then
+            for _, c in pairs(getconnections(btn.MouseButton1Click)) do
+                if c.Function then task.spawn(c.Function) ok = true end
+            end
+        end
+    end)
+    pcall(function()
+        local pos = btn.AbsolutePosition + btn.AbsoluteSize / 2
+        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
+        task.wait(0.02)
+        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0)
+        ok = true
+    end)
+    return ok
+end
+
+local function handleBossFightBar()
+    local delay = tonumber(getgenv().MiniGameDelay) or 0.12
+    local now = os.clock()
+    if now - lastMgHit < delay then return end
+    local pg = me:FindFirstChild("PlayerGui")
+    local mainGui = pg and pg:FindFirstChild("MainGui")
+    local fishing = mainGui and (mainGui:FindFirstChild("Fishing") or mainGui:FindFirstChild("FishingGui"))
+    if not fishing then
+        -- try cached
+        pcall(refreshGui)
+        fishing = FishingGui
+    end
+    if not fishing or not fishing.Visible then return end
+
+    local bossBar = fishing:FindFirstChild("BossFightBar", true) or fishing:FindFirstChild("BossBar", true)
+    if bossBar and bossBar.Visible then
+        local bar = bossBar:FindFirstChild("Bar")
+        local hitbox = bossBar:FindFirstChild("Hitbox")
+        if bar and hitbox then
+            local barW = bar.Size.X.Scale
+            local barC = bar.Position.X.Scale + barW * (0.5 - bar.AnchorPoint.X)
+            local hbW = hitbox.Size.X.Scale
+            local hbL = hitbox.Position.X.Scale - hbW * hitbox.AnchorPoint.X
+            local hbR = hbL + hbW
+            if barC >= hbL and barC <= hbR then
+                lastMgHit = now
+                local mob = fishing:FindFirstChild("MobileFishing", true) or fishing:FindFirstChild("Button", true)
+                if mob then clickGui(mob) end
+                pcall(function()
+                    if evs:FindFirstChild("UpdateFishProgression") then
+                        evs.UpdateFishProgression:FireServer()
+                    end
+                end)
+            end
+        end
+    end
+
+    -- rhythm ASD
+    local rhythm = fishing:FindFirstChild("Rhythm", true) or fishing:FindFirstChild("RhythmGui", true)
+    if rhythm and rhythm.Visible then
+        for _, laneKey in ipairs({"A", "S", "D"}) do
+            if now - (lastRhythmLane[laneKey] or 0) >= math.max(0.05, delay) then
+                local lane = rhythm:FindFirstChild("Progression" .. laneKey)
+                if lane then
+                    local barFrame = lane:FindFirstChild("BarFrame")
+                    local targetY = barFrame and barFrame.Position.Y.Scale or 0.85
+                    local best, bestDist = nil, 0.16
+                    for _, ch in ipairs(lane:GetChildren()) do
+                        if ch.Name == "Note_FX" and ch:IsA("GuiObject") and ch.Visible then
+                            local d = math.abs(ch.Position.Y.Scale - targetY)
+                            if d < bestDist then bestDist, best = d, ch end
+                        end
+                    end
+                    if best then
+                        lastRhythmLane[laneKey] = now
+                        local laneBtn = lane:FindFirstChild("Button")
+                        if laneBtn then clickGui(laneBtn) end
+                        local kc = rhythmKeyMap[laneKey]
+                        if kc then
+                            pcall(function()
+                                vim:SendKeyEvent(true, kc, false, game)
+                                task.delay(0.02, function()
+                                    vim:SendKeyEvent(false, kc, false, game)
+                                end)
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+run.Heartbeat:Connect(function()
+    if getgenv().AdminIn then return end
+    if getgenv().MiniGame or getgenv().AutoEnzo or getgenv().AutoLong then
+        pcall(handleBossFightBar)
+    end
+end)
+
+local function stepAutoBoss()
+    if getgenv().AdminIn then return end
+    local wantEnzo = getgenv().AutoEnzo
+    local wantLong = getgenv().AutoLong
+    if not wantEnzo and not wantLong then return end
+    local now = os.clock()
+    if now - lastBossStep < 1.2 then return end
+    lastBossStep = now
+
+    local char = me.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    -- if fishing minigame open, let minigame handler work
+    pcall(refreshGui)
+    if FishingGui and FishingGui.Visible then
+        return
+    end
+
+    local targetCF = wantLong and BossCF.Long or BossCF.Enzo
+    if (hrp.Position - targetCF.Position).Magnitude > 18 then
+        hrp.CFrame = targetCF
+        return
+    end
+
+    -- try open boss menu / fight
+    local pg = me:FindFirstChild("PlayerGui")
+    local mainGui = pg and pg:FindFirstChild("MainGui")
+    if not mainGui then return end
+    local menu = mainGui:FindFirstChild("Menu")
+    local modeWant = string.lower(tostring(getgenv().BossMode or "Normal"))
+
+    -- click Fight / mode buttons if visible
+    pcall(function()
+        for _, f in ipairs(mainGui:GetDescendants()) do
+            if f:IsA("TextButton") and f.Visible then
+                local t = string.lower(f.Text or "")
+                local title = f:FindFirstChild("Title")
+                if title and title:IsA("TextLabel") then
+                    t = string.lower(title.Text or t)
+                end
+                if string.find(t, modeWant, 1, true)
+                    or string.find(t, "fight", 1, true)
+                    or string.find(t, "challenge", 1, true) then
+                    if not string.find(t, "close") and not string.find(t, "cancel") then
+                        clickGui(f)
+                        break
+                    end
+                end
+            end
+        end
+    end)
+
+    -- proximity prompt / click detector on boss model
+    pcall(function()
+        local names = wantLong and {"Long", "DiaoHai", "Long DiaoHai"} or {"Enzo"}
+        for _, m in ipairs(workspace:GetDescendants()) do
+            if m:IsA("Model") then
+                local n = m.Name
+                for _, want in ipairs(names) do
+                    if string.find(n, want, 1, true) then
+                        local pp = m:FindFirstChildWhichIsA("ProximityPrompt", true)
+                        if pp and fireproximityprompt then
+                            fireproximityprompt(pp)
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+task.spawn(function()
+    while task.wait(0.35) do
+        pcall(stepAutoBoss)
+    end
+end)
+
+function unloadHub()
+    killAll()
+    pcall(function() setWalkOnWater(false) end)
+    getgenv().FullBright = false
+    getgenv().NoFog = false
+    applyLighting()
+    clrE()
+    for p, d in pairs(getgenv().ESPPlayerList) do
+        pcall(function() if d.hl then d.hl:Destroy() end end)
+        pcall(function() if d.bill then d.bill:Destroy() end end)
+        getgenv().ESPPlayerList[p] = nil
+    end
+    pcall(function()
+        for _, g in ipairs({ game.CoreGui, me.PlayerGui }) do
+            if g then
+                local u = g:FindFirstChild("BeoHubUI")
+                if u then u:Destroy() end
+                local f = g:FindFirstChild("BeoFishBtn")
+                if f then f:Destroy() end
+                local e = g:FindFirstChild("BeoHubESPCards")
+                if e then e:Destroy() end
+                local n = g:FindFirstChild("BeoHubNotify")
+                if n then n:Destroy() end
+            end
+        end
+    end)
+    beoNotify("BeoHub", "Unloaded", 3)
+end
+
+if getgenv().Water then pcall(setWalkOnWater, true) end
+if getgenv().FullBright or getgenv().NoFog then pcall(applyLighting) end
+
+print("[BeoHub v9.0] Boss/MiniGame + Settings ready")
