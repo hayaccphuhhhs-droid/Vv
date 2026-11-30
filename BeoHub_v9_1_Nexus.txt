@@ -1161,7 +1161,7 @@ cont = boss
 label("⚠ Auto MiniGame / Enzo / Long may BAN during waves. Use at your own risk.", 12, Color3.fromRGB(255, 140, 140), true)
 section("MINIGAME")
 addToggle("Auto MiniGame", function() return getgenv().MiniGame end, function(v) getgenv().MiniGame = v end)
-addSlider("MiniGame Delay", 0.05, 0.5, function() return tonumber(getgenv().MiniGameDelay) or 0.12 end, function(v) getgenv().MiniGameDelay = v end)
+addSlider("MiniGame Delay", 0.01, 0.5, function() return tonumber(getgenv().MiniGameDelay) or 0.12 end, function(v) getgenv().MiniGameDelay = v end)
 section("BOSS FARM")
 addDropdown("Boss Mode", {"Normal", "Hard", "Nightmare"}, function()
     return getgenv().BossMode or "Normal"
